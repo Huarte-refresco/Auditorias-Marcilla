@@ -804,13 +804,16 @@ function openMail(m){
   if(!to.length){openSheet('Aviso por correo','<div class="warnbox">No hay ningún correo configurado para este departamento. Añádelo en Ajustes → Departamentos y correos.</div>',{noSave:true});return}
   const url='mailto:'+to.join(',')+'?'+(cc.length?'cc='+cc.map(encodeURIComponent).join(',')+'&':'')+'subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.body);
   const canSend=CFG.avisosPorCorreo!==false&&!!m.srv;
-  openSheet('Aviso por correo','<label>Para</label><div class="mailbox">'+esc(to.join('; '))+'</div>'+(cc.length?'<label>CC (en copia)</label><div class="mailbox">'+esc(cc.join('; '))+'</div>':'')+'<label>Asunto</label><div class="mailbox">'+esc(m.subject)+'</div><label>Mensaje</label><div class="mailbox">'+esc(m.body)+'</div><p class="row" style="margin-top:12px">'+(canSend?'<button class="b pri" id="mailsend">✉ Enviar ahora</button>':'')+'<a class="b'+(canSend?'':' pri')+'" style="text-decoration:none;display:inline-block" id="mailgo" title="Copia el mensaje con botón y abre tu correo" href="'+esc(url)+'" target="_blank" rel="noopener">Abrir en mi correo</a><button class="b" id="mailcopy">Copiar mensaje</button><button class="b" id="mailhtml">Copiar con botón (Outlook)</button></p><p class="muted small">'+(canSend?'«Enviar ahora» lo manda la app a todo el departamento (las respuestas te llegarán a ti).':'Se abrirá tu correo con el aviso ya redactado.')+'</p>',{noSave:true,wire:()=>{
+  openSheet('Aviso por correo','<label>Para</label><div class="mailbox">'+esc(to.join('; '))+'</div>'+(cc.length?'<label>CC (en copia)</label><div class="mailbox">'+esc(cc.join('; '))+'</div>':'')+'<label>Asunto</label><div class="mailbox">'+esc(m.subject)+'</div><label>Mensaje</label><div class="mailbox">'+esc(m.body)+'</div><p class="row" style="margin-top:12px">'+(canSend?'<button class="b pri" id="mailsend">✉ Enviar ahora</button>':'')+'<a class="b'+(canSend?'':' pri')+'" style="text-decoration:none;display:inline-block" id="mailgo" title="Copia el mensaje con botón y abre tu correo" href="'+esc(url)+'" target="_blank" rel="noopener">Abrir en mi correo</a><button class="b" id="mailcopy">Copiar mensaje</button><button class="b" id="mailhtml">Copiar con botón (Outlook)</button>'+((m.fotos&&m.fotos.length)?'<button class="b" id="mailfoto">Copiar con foto (Outlook)</button>':'')+'</p><p class="muted small">'+(canSend?'«Enviar ahora» lo manda la app a todo el departamento (las respuestas te llegarán a ti).':'Se abrirá tu correo con el aviso ya redactado.')+'</p>',{noSave:true,wire:()=>{
     const sb=$('#mailsend');
     if(sb)sb.onclick=async()=>{sb.disabled=true;try{await sendServerMail(m);closeSheet();toast('✉ Aviso enviado')}catch(e){sb.disabled=false;toast('No se pudo enviar: usa «Abrir en mi correo»')}};
     $('#mailgo').onclick=async ev=>{ev.preventDefault();if(m.onSent)m.onSent();
       const base='mailto:'+to.join(',')+'?'+(cc.length?'cc='+cc.map(encodeURIComponent).join(',')+'&':'')+'subject='+encodeURIComponent(m.subject);
       location.href=base+'&body='+encodeURIComponent(m.body.replace(/\r?\n/g,'\r\n'))};
     $('#mailcopy').onclick=async()=>{try{await navigator.clipboard.writeText(m.body);toast('Mensaje copiado')}catch(e){toast('No se pudo copiar')}};
+    const mf=$('#mailfoto');if(mf)mf.onclick=async()=>{mf.disabled=true;try{const imgs=[];for(const id of m.fotos){const u=await loadPhoto('inc/'+id+'.jpg',true);const bl=await (await fetch(u)).blob();imgs.push(await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(bl)}))}
+      const h=mailHtml(m.body)+imgs.map(d=>'<p><img src="'+d+'" style="max-width:520px"></p>').join('');
+      await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h],{type:'text/html'}),'text/plain':new Blob([m.body],{type:'text/plain'})})]);toast('Copiado con foto: pégalo en el cuerpo del correo (Ctrl+V)')}catch(e){toast('No se pudo copiar con foto')}mf.disabled=false};
     $('#mailhtml').onclick=async()=>{try{const h=mailHtml(m.body);await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h],{type:'text/html'}),'text/plain':new Blob([m.body],{type:'text/plain'})})]);toast('Copiado: pégalo en el cuerpo del correo (Ctrl+V)')}catch(e){try{await navigator.clipboard.writeText(m.body);toast('Copiado como texto')}catch(_){toast('No se pudo copiar')}}};
   }})
 }
@@ -1101,12 +1104,12 @@ function vInsp(){
       return '<div class="pt '+(s.firmada?(s.no?'s-bad':'s-ok'):'s-pend')+'"><div class="pb"><div class="rev">'+d.icon+' '+esc(d.nombre)+'</div><div class="meta"><span class="chip">'+esc(d.per)+'</span><span>'+esc(inspPerTxt(k,m0))+'</span></div><div class="muted small">'+esc(d.desc)+'</div><div style="margin-top:6px">'+chip+' <button class="b pri sm" data-act="inspOpen" data-tipo="'+esc(k)+'">'+(s.firmada?'Ver':'Abrir')+'</button></div></div></div>'}).join('');
     return h
   }
-  const def=INSPS[t],m=S.inspMes,s=inspStat(t,m),it=inspItems(s.r),ed=canAudit()&&!s.firmada,pl=!!def.plaga;
+  const def=INSPS[t],m=S.inspMes,s=inspStat(t,m),it=inspItems(s.r),ed=canAudit()&&!s.firmada,pl=!!def.plaga,sinAv=def.items.filter(i=>it[i.id]&&it[i.id].r==='NO OK'&&!it[i.id].av).length;
   h+='<p><button class="lnk" data-act="inspBack">‹ Todas las inspecciones</button></p><h3>'+def.icon+' '+esc(def.nombre)+'</h3>';
   h+='<label>'+(inspSem(t)?'Semana':'Mes')+' de la inspección</label><select data-set="inspMes">'+inspPeriodos(t).map(x=>{const st=inspStat(t,x);return '<option value="'+x+'" '+(x===m?'selected':'')+'>'+esc(inspPerTxt(t,x))+' · '+(st.firmada?'✔ firmada'+(st.no?' ('+st.no+' incid.)':''):st.done?'en curso '+st.done+'/'+st.n:'pendiente')+'</option>'}).join('')+'</select>';
   h+='<div class="muted small" style="margin:8px 0">'+s.done+' de '+s.n+' puntos revisados'+(s.no?' · <b style="color:#c0392b">'+s.no+(pl?' con incidencia':' No OK')+'</b>':'')+'</div>';
   if(pl&&ed)h+='<div class="muted small" style="margin-bottom:6px">Pulsa <b>Correcto</b> si la lámina adhesiva está bien, el porta cebo limpio y sin roturas, no hay capturas y la zona está limpia. Si no, pulsa <b>Incidencia</b>. Con «Todo correcto» de cada zona marcas de una vez los puntos que no tengan nada.</div>';
-  if(s.firmada)h+='<div style="margin:8px 0;padding:10px 12px;border-radius:8px;background:#e8f5ec;border:1px solid #b9dfc4">✔ Inspección firmada por <b>'+esc(s.r.firma||s.r.por||'')+'</b> el '+fmtD(s.r.fecha)+'. '+(s.no?(s.r.aviso?'Aviso a Calidad enviado.':'<b>Falta enviar el aviso a las responsables de Calidad.</b>'):'Sin incidencias.')+'</div><p class="row"><button class="b" data-act="inspPrint">🖨️ Imprimir hoja</button>'+(s.no?'<button class="b '+(s.r.aviso?'':'pri')+'" data-act="inspAviso">✉ '+(s.r.aviso?'Volver a avisar':'Avisar a Calidad')+'</button>':'')+((esSuper()||S.isAdmin)?'<button class="b" data-act="inspReabrir">Reabrir</button>':'')+'</p>';
+  if(s.firmada)h+='<div style="margin:8px 0;padding:10px 12px;border-radius:8px;background:#e8f5ec;border:1px solid #b9dfc4">✔ Inspección firmada por <b>'+esc(s.r.firma||s.r.por||'')+'</b> el '+fmtD(s.r.fecha)+'. '+(s.no?(sinAv?'<b>Quedan '+sinAv+' incidencia(s) sin avisar a Calidad.</b>':'Todas las incidencias están avisadas.'):'Sin incidencias.')+'</div><p class="row"><button class="b" data-act="inspPrint">🖨️ Imprimir hoja</button>'+((esSuper()||S.isAdmin)?'<button class="b" data-act="inspReabrir">Reabrir</button>':'')+'</p>';
   let zl='',pl2='';
   const zonaPend=z=>def.items.filter(i=>i.zona===z&&!it[i.id]).length;
   def.items.forEach(i=>{
@@ -1119,7 +1122,7 @@ function vInsp(){
       const who=' <span class="muted small">'+fmtD(r.t)+' · '+esc(r.p||'')+'</span>';
       if(r.r==='OK'){cls='s-ok';res='<span class="chip ok">✔ '+(pl?'Correcto':'OK')+'</span>'+who+und}
       else if(r.r==='N/A'){cls='s-ok';res='<span class="chip">N/A · No aplica</span>'+who+(r.o?'<div class="muted small">'+esc(r.o)+'</div>':'')+und}
-      else{cls='s-bad';res='<span class="chip bad">✖ '+(pl?'INCIDENCIA':'NO OK')+'</span>'+who+(inspDet(r)?'<div style="margin-top:4px"><b>'+esc(inspDet(r))+'</b></div>':'')+(r.z?'<div style="margin-top:4px">📍 '+esc(r.z)+'</div>':'')+(r.o?'<div style="margin-top:4px">'+esc(r.o)+'</div>':'')+(r.f?'<div class="thumbs">'+fotoFigs(r.f,'Foto')+'</div>':'')+und}
+      else{cls='s-bad';res='<span class="chip bad">✖ '+(pl?'INCIDENCIA':'NO OK')+'</span>'+who+(inspDet(r)?'<div style="margin-top:4px"><b>'+esc(inspDet(r))+'</b></div>':'')+(r.z?'<div style="margin-top:4px">📍 '+esc(r.z)+'</div>':'')+(r.o?'<div style="margin-top:4px">'+esc(r.o)+'</div>':'')+(r.f?'<div class="thumbs">'+fotoFigs(r.f,'Foto')+'</div>':'')+'<div style="margin-top:6px">'+(r.av?'<span class="chip ok">✉ Avisada a Calidad</span> <button class="lnk small" data-act="inspAviso" data-it="'+i.id+'">Volver a avisar</button>':(canAudit()?'<button class="b pri sm" data-act="inspAviso" data-it="'+i.id+'">✉ Avisar a Calidad</button>':''))+'</div>'+und}
     }
     h+='<div class="pt '+cls+'"><div class="pb"><div class="rev">'+(pl?'<b>'+esc(i.txt)+'</b>':esc(i.txt))+'</div>'+res+'</div></div>'
   });
@@ -1147,23 +1150,23 @@ function openInspNo(t,m,i,na){
     else if(!o){toast(na?'Indica el motivo':'Describe lo que has encontrado');return false}
     const f=na?'':await savePhotosInc(photos.in_foto_list,photos.in_foto);
     await inspSetItem(t,m,i.id,inspMark(na?'N/A':'NO OK',o,f,(na||pl)?'':val('in_z').trim(),c));
-    return{after:()=>toast(na?'Marcado como No aplica':'Incidencia guardada · se avisará a Calidad al firmar')}}})
+    return{after:()=>{if(na)toast('Marcado como No aplica');else{toast('Incidencia guardada');openMail(mailInspItem(t,m,i))}}}}})
 }
 function openInspFirmar(t,m){
   const def=INSPS[t],s=inspStat(t,m);
   if(s.done<s.n){toast('Faltan '+(s.n-s.done)+' puntos por revisar');return}
-  openSheet('Firmar inspección','<div class="kv"><b>'+esc(def.nombre)+'</b> · '+esc(inspPerTxt(t,m))+'<br>'+s.n+' puntos revisados · '+(s.no?'<b style="color:#c0392b">'+s.no+(def.plaga?' con incidencia':' No OK')+'</b>':'todo correcto')+'<br>Firma: <b>'+esc(actorName())+'</b></div>'+(s.no?'<p class="muted small">Al firmar se abrirá un correo para avisar a '+esc(inspResp().join('; ')||'las responsables de Calidad')+'.</p>':'<p class="muted small">Una vez firmada, solo las responsables de Calidad podrán reabrirla.</p>'),{label:'Firmar y finalizar',onSave:async()=>{
+  openSheet('Firmar inspección','<div class="kv"><b>'+esc(def.nombre)+'</b> · '+esc(inspPerTxt(t,m))+'<br>'+s.n+' puntos revisados · '+(s.no?'<b style="color:#c0392b">'+s.no+(def.plaga?' con incidencia':' No OK')+'</b>':'todo correcto')+'<br>Firma: <b>'+esc(actorName())+'</b></div>'+'<p class="muted small">Una vez firmada, solo las responsables de Calidad podrán reabrirla. Las incidencias se avisan una a una desde cada punto.</p>',{label:'Firmar y finalizar',onSave:async()=>{
     await S.db.doc('insp/'+inspId(t,m)).update({estado:'Firmada',firma:actorName(),fecha:todayISO(),noOk:s.no});
-    return{after:()=>{if(s.no)openMail(mailInsp(t,m));else toast('Inspección firmada ✔')}}}})
+    return{after:()=>toast('Inspección firmada ✔')}}})
 }
-function mailInsp(t,m){
-  const def=INSPS[t],r=inspRec(t,m),it=inspItems(r),bad=def.items.filter(i=>it[i.id]&&it[i.id].r==='NO OK');
+function mailInspItem(t,m,i){
+  const def=INSPS[t],r=inspRec(t,m),x=inspItems(r)[i.id]||{},pl=!!def.plaga;
   const to=inspResp(),cc=uniq([mailOf(me())]).filter(e=>e&&!to.includes(e));
-  const lines=bad.map(i=>{const x=it[i.id],nf=String(x.f||'').split(',').filter(Boolean).length;return '· '+i.zona+' — '+i.txt+(inspDet(x)?'\n   Encontrado: '+inspDet(x):'')+(x.z?'\n   Ubicación: '+x.z:'')+(x.o?'\n   Observación: '+x.o:'')+(nf?' ('+nf+' foto(s) en la app)':'')}).join('\n');
-  const pl=!!def.plaga;
-  return{to:to,cc:cc,subject:'['+def.nombre+'] '+inspPerTxt(t,m)+': '+bad.length+(pl?' punto(s) con incidencia':' punto(s) No OK'),
-   body:'Hola,\n\nEn la inspección "'+def.nombre+'" de '+(inspSem(t)?'la ':'')+inspPerTxt(t,m)+' se '+(bad.length>1?'han':'ha')+' encontrado '+bad.length+(pl?' punto(s) con incidencia':' punto(s) No OK')+':\n\n'+lines+'\n\nInspección firmada por '+((r&&r.firma)||actorName())+'.\nEn la app puedes ver el detalle y las fotos.\n\nPulsa aquí para abrir la app: '+appLinkInsp(t,m)+'\n\nGracias,\n'+miNombre(),
-   onSent:()=>S.db.doc('insp/'+inspId(t,m)).update({aviso:true}).catch(()=>{})}
+  const fotos=String(x.f||'').split(',').filter(Boolean);
+  const det=[inspDet(x)?'Encontrado: '+inspDet(x):'',x.z?'Ubicación: '+x.z:'',x.o?'Observación: '+x.o:'',fotos.length?'Fotos: '+fotos.length+' (puedes verlas en la app)':''].filter(Boolean).join('\n');
+  return{to:to,cc:cc,fotos:fotos,subject:'['+def.nombre+'] Incidencia · '+i.zona+' — '+(pl?i.txt:i.txt.slice(0,60)),
+   body:'Hola,\n\nEn la inspección "'+def.nombre+'" de '+(inspSem(t)?'la ':'')+inspPerTxt(t,m)+' se ha encontrado una incidencia:\n\nZona: '+i.zona+(i.peligro?'\nPeligro: '+i.peligro:'')+'\n'+(pl?'Punto de control: ':'Comprobación: ')+i.txt+(det?'\n'+det:'')+'\n\nDetectado por '+(x.p||actorName())+' el '+fmtD(x.t||todayISO())+'.\n\nPulsa aquí para abrir la app: '+appLinkInsp(t,m)+'\n\nGracias,\n'+miNombre(),
+   onSent:()=>{const cur=inspItems(inspRec(t,m))[i.id];if(cur)inspSetItem(t,m,i.id,Object.assign({},cur,{av:true})).catch(()=>{})}}
 }
 function inspPrint(t,m){
   const def=INSPS[t],r=inspRec(t,m),it=inspItems(r),pl=!!def.plaga;
@@ -1195,7 +1198,7 @@ document.addEventListener('click',async e=>{
     if(a==='inspZona'){const v={};def.items.forEach(i=>{if(i.zona===d.z&&!inspItems(inspRec(tp,mm))[i.id])v[i.id]=inspMark('OK')});if(!Object.keys(v).length)return;t.disabled=true;try{await inspSetMany(tp,mm,v);toast(Object.keys(v).length+' puntos marcados como correctos')}catch(x){toast(errMsg(x));t.disabled=false}return}
     if(a==='inspTodo'){const v={};def.items.forEach(i=>{if(!inspItems(inspRec(tp,mm))[i.id])v[i.id]=inspMark('OK')});const n=Object.keys(v).length;if(!n)return;if(!confirm('Marcar los '+n+' puntos que faltan como correctos?'))return;t.disabled=true;try{await inspSetMany(tp,mm,v);toast(n+' puntos marcados como correctos')}catch(x){toast(errMsg(x));t.disabled=false}return}
     if(a==='inspFirmar'){openInspFirmar(tp,mm);return}
-    if(a==='inspAviso'){openMail(mailInsp(tp,mm));return}
+    if(a==='inspAviso'&&it){openMail(mailInspItem(tp,mm,it));return}
     if(a==='inspPrint'){inspPrint(tp,mm);return}
     if(a==='inspReabrir'){if(!(esSuper()||S.isAdmin))return;try{await S.db.doc('insp/'+inspId(tp,mm)).update({estado:'En curso',aviso:false});toast('Inspección reabierta')}catch(x){toast(errMsg(x))}return}
     return
