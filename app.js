@@ -48,7 +48,7 @@ const DEFAULT_SECC=Object.values(HK_SEC);
 const S={db:null,auth:{step:'email',email:''},started:false,account:null,emails:[],siteId:null,driveId:null,fatal:null,isAdmin:false,personas:[],deptos:[],puntos:[],revs:{},partes:[],
  config:{plazoDias:14,edicion:'Edición 1',desde:'2026-10-01',respDefault:'',dptoDefault:'',seccionesDeteccion:DEFAULT_SECC,validarHK:false},
  loaded:{},persona:null,tab:'inicio',linea:null,perF:'Todas',inPer:'Todas',inOff:0,resPer:'mes',resMes:todayISO().slice(0,7),resOrig:'Todos',soloPend:true,off:0,
- fEstado:'Abierto',fResp:null,hkFEstado:null,hkFResp:null,misF:'dpto',fOrigen:'Todos',fDpto:'Todos',fMes:'',focus:null,
+ fEstado:'Abierto',fResp:null,hkFEstado:null,hkFResp:null,misF:'dpto',insp:[],inspErr:null,inspTipo:null,inspMes:todayISO().slice(0,7),fOrigen:'Todos',fDpto:'Todos',fMes:'',focus:null,
  repTab:'hoja',repLinea:null,repMes:todayISO().slice(0,7),repAll:false,repOpen:false,rep:{key:'',revs:[],loading:false},
  ajLinea:'Todas',nombreSugerido:'',actor:null};
 const photos={};
@@ -112,6 +112,7 @@ const SCHEMA={
  personas:{table:'personas',f:{nombre:['nombre'],email:['email'],rol:['rol'],departamento:['departamento'],admin:['admin','b']}},
  departamentos:{table:'departamentos',f:{nombre:['nombre'],para:['para','a'],cc:['cc','a']}},
  config:{table:'config',doc:'datos'},
+ insp:{table:'inspecciones',f:{tipo:['tipo'],periodo:['periodo'],fecha:['fecha','d'],por:['por_nombre'],porId:['por_email'],items:['items','o'],estado:['estado'],firma:['firma'],noOk:['no_ok'],aviso:['aviso_enviado','b'],obs:['observaciones']}},
  puntos:{table:'puntos',f:{linea:['linea'],equipo:['equipo'],rev:['revisar'],mat:['material'],cant:['cantidad'],per:['periodicidad'],activo:['activo','b'],fotos:['fotos','j'],nota:['nota']}},
  revisiones:{table:'revisiones',f:{pid:['punto_id'],linea:['linea'],equipo:['equipo'],per:['periodicidad'],inicio:['inicio','d'],limite:['limite','d'],resultado:['resultado'],fecha:['fecha_hora'],por:['por_nombre'],porId:['por_email'],parteId:['parte_id'],obs:['observacion']}},
  partes:{table:'incidencias',f:{origen:['origen'],fecha:['fecha','d'],linea:['linea'],zona:['zona'],elemento:['elemento'],accion:['accion'],pid:['punto_id'],rid:['revision_id'],dpto:['departamento'],resp:['responsable_email'],creadoPor:['creado_por'],fotoIni:['foto_ini'],fotoFin:['foto_fin'],fechaPrevista:['fecha_prevista','d'],estado:['estado'],avisoEnviado:['aviso_enviado','b'],ncm:['ncm'],tipo:['tipo_nc'],seccionDeteccion:['seccion_deteccion'],resumen:['resumen'],causas:['causas'],accionRealizada:['accion_realizada'],operario:['operario'],limpiezaZona:['limpieza_zona','b'],sinMateriales:['sin_materiales','b'],comentarios:['comentarios'],fechaReal:['fecha_real','d'],aptoPor:['apto_por'],aptoFecha:['apto_fecha','d'],aptoComentario:['apto_comentario']}}
@@ -124,7 +125,7 @@ function toRow(coll,doc,full,id){
     const col=sc.f[k][0],t=sc.f[k][1]||'t';
     if(!(k in doc)&&!full)return;
     let v=doc[k];
-    if(v===undefined||v===null||v==='')v=(t==='b'?false:(t==='a'||t==='j')?[]:null);
+    if(v===undefined||v===null||v==='')v=(t==='b'?false:(t==='a'||t==='j')?[]:t==='o'?{}:null);
     else if(t==='b')v=!!v;
     o[col]=v;
   });
@@ -137,7 +138,7 @@ function fromRow(coll,row){
   else Object.keys(sc.f).forEach(k=>{
     const col=sc.f[k][0],t=sc.f[k][1]||'t';let v=row[col];
     if(v===undefined||v===null)return;
-    if(t==='b')v=!!v;else if(t==='a'||t==='j')v=Array.isArray(v)?v:[];else{v=String(v);if(v==='')return}
+    if(t==='b')v=!!v;else if(t==='a'||t==='j')v=Array.isArray(v)?v:[];else if(t==='o')v=(v&&typeof v==='object'&&!Array.isArray(v))?v:{};else{v=String(v);if(v==='')return}
     data[k]=v;
   });
   return{id:row.id,data:data}
@@ -310,7 +311,7 @@ async function notify(m){
 }
 
 /* ====================== arranque y acceso ====================== */
-function applyHash(){const m=/^#parte=(.+)$/.exec(location.hash||'');if(m){S.focus=decodeURIComponent(m[1]);S.tab='partes'}}
+function applyHash(){const m=/^#parte=(.+)$/.exec(location.hash||'');if(m){S.focus=decodeURIComponent(m[1]);S.tab='partes'}const q=/^#insp=([a-z0-9]+)_(\d{4}-\d{2})$/.exec(location.hash||'');if(q){S.tab='insp';S.inspTipo=q[1];S.inspMes=q[2]}}
 function clearHash(){try{if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
 window.addEventListener('hashchange',()=>{applyHash();render()});
 let rq=0;function render(){cancelAnimationFrame(rq);rq=requestAnimationFrame(doRender)}
@@ -331,6 +332,7 @@ function startData(){
   S.db.doc('config/general').onSnapshot(s=>{if(s.exists)S.config=Object.assign({plazoDias:14,edicion:'Edición 1',desde:'2026-10-01',respDefault:'',dptoDefault:'',seccionesDeteccion:DEFAULT_SECC,validarHK:false},s.data());S.loaded.config=true;render()},err('config'));
   const d0=new Date();const cut=iso(new Date(d0.getFullYear(),d0.getMonth()-2,1));
   S.db.collection('revisiones').where('inicio','>=',cut).onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());S.revs=m;S.loaded.revs=true;render()},err('revisiones'));
+  {const c2=iso(new Date(d0.getFullYear(),d0.getMonth()-14,1)).slice(0,7);S.db.collection('insp').where('periodo','>=',c2).onSnapshot(s=>{S.insp=arr(s);S.inspErr=null;render()},e=>{S.inspErr=(e&&e.message)||'error';render()})}
   S.db.collection('partes').orderBy('fecha','desc').limit(500).onSnapshot(s=>{S.partes=arr(s);S.loaded.partes=true;render()},err('partes'));
 }
 (async function init(){
@@ -358,8 +360,9 @@ function doRender(){
   if(S.tab==='ajustes'&&!S.isAdmin)S.tab='inicio';
   if(S.tab==='partes'&&!canAudit()&&!S.focus)S.tab='inicio';
   if(S.tab==='revision'&&!canSeeVidrios())S.tab='inicio';
+  if(S.tab==='insp'&&!canAudit())S.tab='inicio';
   if(S.tab==='informe')ensureRep();
-  const V={inicio:vInicio,revision:vRevision,hk:vHK,partes:vPartes,informe:vInforme,ajustes:vAjustes};
+  const V={inicio:vInicio,revision:vRevision,hk:vHK,insp:vInsp,partes:vPartes,informe:vInforme,ajustes:vAjustes};
   app.innerHTML=hdr()+'<main>'+V[S.tab]()+'</main>'+nav();
   hydrate()
 }
@@ -393,6 +396,7 @@ function nav(){
   const cnt=o=>S.partes.filter(x=>origenOf(x)===o&&x.estado==='Abierto'&&(esMio(x)||canResolve(x))).length;
   const bV=sup?0:cnt('Vidrios'),bH=sup?0:cnt('Housekeeping');
   const tabs=[['inicio','🏠','Inicio','',0]];if(canSeeVidrios())tabs.push(['revision','🔍','Vidrios',bV]);tabs.push(['hk','📝','Housekeeping',bH]);
+  if(canAudit())tabs.push(['insp','🛡️','Inspecciones',inspPend()]);
   if(sup)tabs.push(['partes','🛠️','Incidencias',S.partes.filter(x=>x.estado==='Realizado').length]);
   tabs.push(['informe','🖨️','Informe',0]);if(S.isAdmin)tabs.push(['ajustes','⚙️','Ajustes',0]);
   return '<nav class="nav">'+tabs.map(t=>'<button class="'+(S.tab===t[0]?'on':'')+'" data-act="tab" data-tab="'+t[0]+'"><span class="ic">'+t[1]+'</span>'+t[2]+(t[3]?'<span class="bd">'+t[3]+'</span>':'')+'</button>').join('')+'</nav>'
@@ -428,6 +432,7 @@ function vInicio(){
   const mis=abiertos.filter(esMio);
   let pend=0,vp=0;lineasList().forEach(l=>{const g=progress(l);pend+=g.total-g.done;vp+=vencidasPrev(l)});
   let h='<h2>Hola, '+esc(first(actorName()||p.nombre))+'</h2><p class="muted">'+esc(p.rol)+(p.departamento?' · '+esc(p.departamento):'')+'</p>';
+  if(canAudit()&&inspPend())h+='<div class="warnbox" style="margin:10px 0">🛡️ Tienes <b>'+inspPend()+'</b> inspección(es) de Calidad pendiente(s) este mes. <button class="lnk" data-act="tab" data-tab="insp">Abrir Inspecciones</button></div>';
   h+='<div class="kpis"><div class="kpi warn"><b>'+abiertos.length+'</b><span>Incidencias abiertas</span></div><div class="kpi bad"><b>'+venc.length+'</b><span>Fuera de plazo</span></div><div class="kpi"><b>'+porVal.length+'</b><span>Por validar (calidad)</span></div>'+(cal||S.isAdmin?'<div class="kpi warn"><b>'+pend+'</b><span>Revisiones de vidrios pendientes</span></div>'+(verAnterior()?'<div class="kpi bad"><b>'+vp+'</b><span>Sin hacer del periodo anterior</span></div>':'')+'':'')+'</div>';
   if(cal||S.isAdmin){
     h+=resumenInc();
@@ -1029,10 +1034,135 @@ function openPunto(id){
   }})
 }
 
+/* ====================== Inspecciones de Calidad ======================
+   Cada inspección es un check list periódico que solo ven Calidad y administradores.
+   Para añadir otra inspección basta con añadir una entrada en INSPS (zona · peligro · comprobación). */
+const INSPS={
+ fooddef:{nombre:'Check list Food Defense',icon:'🛡️',per:'Mensual',desc:'Accesos, agua, azúcar, isoglucosas y APQ. Si algo está No OK se avisa a las responsables de Calidad.',
+  items:[
+   ['EXTERIOR PLANTA','ACCESO DESDE EL EXTERIOR','El lindero de la planta está en buen estado'],
+   ['EXTERIOR PLANTA','ACCESO DESDE EL EXTERIOR','Las puertas y ventanas están adecuadamente cerradas'],
+   ['EXTERIOR PLANTA','ACCESO DESDE EL EXTERIOR','La cámara de seguridad en la puerta de acceso de camiones para descarga de N2 y CO2 funciona correctamente.'],
+   ['EXTERIOR PLANTA','ACCESO DESDE EL EXTERIOR','El acceso a la planta está vigilado por una persona de control durante el día. Por la noche las puertas están cerradas.'],
+   ['EXTERIOR PLANTA','ACCESO DESDE EL EXTERIOR','Cuando no hay producción (no se trabaja) hay personal de seguridad.'],
+   ['EXTERIOR PLANTA','ACCESO DESDE EL EXTERIOR','Comprobación del control de acceso de personal externo y cierre de puertas y ventanas.'],
+   ['SUMINISTRO AGUA','CONTAMINACIÓN POZOS AGUA','Comprobar que la caseta está cerrada con llave.'],
+   ['SUMINISTRO AGUA','CONTAMINACIÓN POZOS AGUA','Comprobar que está puesta la carcasa.'],
+   ['SUMINISTRO AGUA','CONTAMINACIÓN DEPÓSITO AGUA','Comprobar que el depósito está cerrado con candado.'],
+   ['SILO AZÚCAR','CONTAMINACIÓN AZÚCAR','Comprobar bocas de descarga cerradas con candado.'],
+   ['SILO AZÚCAR','CONTAMINACIÓN AZÚCAR','Comprobar puerta del depósito cerrada con llave.'],
+   ['BOCAS DESCARGA ISOGLUCOSAS','CONTAMINACIÓN ISOGLUCOSAS','Comprobación de bocas de descarga de isoglucosas cerradas con candado.'],
+   ['APQ (Corrosivos)','USO PARA SABOTAJE','Comprobación de que el APQ está cerrado con candado.']
+  ].map((r,i)=>({id:'fd'+pad(i+1),zona:r[0],peligro:r[1],txt:r[2]}))}
+};
+const MESES_I=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const inspMesTxt=m=>MESES_I[Number(String(m).slice(5,7))-1]+' '+String(m).slice(0,4);
+const inspId=(t,m)=>t+'_'+m;
+const inspRec=(t,m)=>S.insp.find(x=>x.id===inspId(t,m))||null;
+const inspItems=r=>(r&&r.items)||{};
+function inspStat(t,m){const def=INSPS[t],r=inspRec(t,m),it=inspItems(r);const n=def.items.length,done=def.items.filter(i=>it[i.id]).length,no=def.items.filter(i=>it[i.id]&&it[i.id].r==='NO OK').length;return{r:r,n:n,done:done,no:no,firmada:!!r&&r.estado==='Firmada'}}
+const inspPend=()=>canAudit()?Object.keys(INSPS).filter(t=>!inspStat(t,todayISO().slice(0,7)).firmada).length:0;
+const inspResp=()=>{const ids=S.config.inspResp;const l=(ids&&ids.length)?ids.map(personaById).filter(Boolean):S.personas.filter(p=>/nuria|asun\S*\s+garde/i.test(p.nombre||''));const e=uniq(l.map(mailOf).filter(Boolean));return e.length?e:destCalidad().para};
+const appLinkInsp=(t,m)=>String(CFG.appUrl||(location.origin+location.pathname)).split('#')[0]+'#insp='+t+'_'+m;
+function inspMeses(){const a=[],d=new Date();for(let i=0;i<12;i++){a.push(iso(new Date(d.getFullYear(),d.getMonth()-i,1)).slice(0,7))}if(S.inspMes&&!a.includes(S.inspMes))a.push(S.inspMes);return a}
+
+function vInsp(){
+  let h='<h2>Inspecciones de Calidad</h2>';
+  if(S.inspErr&&!S.insp.length)h+='<div class="warnbox">No se pueden leer las inspecciones'+(S.isAdmin?' ('+esc(S.inspErr)+'). Si es la primera vez, ejecuta en Supabase el archivo <b>crear_tabla_inspecciones.sql</b>.':'. Avisa al administrador.')+'</div>';
+  const t=S.inspTipo;
+  if(!t||!INSPS[t]){
+    const m0=todayISO().slice(0,7);
+    h+='<p class="muted">Check lists periódicos del equipo de Calidad. Solo los ven Calidad y los administradores.</p>';
+    h+=Object.keys(INSPS).map(k=>{const d=INSPS[k],s=inspStat(k,m0);
+      const chip=s.firmada?'<span class="chip ok">✔ Firmada'+(s.no?' · '+s.no+' No OK':'')+'</span>':s.done?'<span class="chip pend">En curso · '+s.done+'/'+s.n+'</span>':'<span class="chip pend">Pendiente este mes</span>';
+      return '<div class="pt '+(s.firmada?(s.no?'s-bad':'s-ok'):'s-pend')+'"><div class="pb"><div class="rev">'+d.icon+' '+esc(d.nombre)+'</div><div class="meta"><span class="chip">'+esc(d.per)+'</span><span>'+esc(inspMesTxt(m0))+'</span></div><div class="muted small">'+esc(d.desc)+'</div><div style="margin-top:6px">'+chip+' <button class="b pri sm" data-act="inspOpen" data-tipo="'+esc(k)+'">'+(s.firmada?'Ver':'Abrir')+'</button></div></div></div>'}).join('');
+    return h
+  }
+  const def=INSPS[t],m=S.inspMes,s=inspStat(t,m),it=inspItems(s.r),ed=canAudit()&&!s.firmada;
+  h+='<p><button class="lnk" data-act="inspBack">‹ Todas las inspecciones</button></p><h3>'+def.icon+' '+esc(def.nombre)+'</h3>';
+  h+='<label>Mes de la inspección</label><select data-set="inspMes">'+inspMeses().map(x=>{const st=inspStat(t,x);return '<option value="'+x+'" '+(x===m?'selected':'')+'>'+esc(inspMesTxt(x))+' · '+(st.firmada?'✔ firmada'+(st.no?' ('+st.no+' No OK)':''):st.done?'en curso '+st.done+'/'+st.n:'pendiente')+'</option>'}).join('')+'</select>';
+  h+='<div class="muted small" style="margin:8px 0">'+s.done+' de '+s.n+' puntos revisados'+(s.no?' · <b style="color:#c0392b">'+s.no+' No OK</b>':'')+'</div>';
+  if(s.firmada)h+='<div style="margin:8px 0;padding:10px 12px;border-radius:8px;background:#e8f5ec;border:1px solid #b9dfc4">✔ Inspección firmada por <b>'+esc(s.r.firma||s.r.por||'')+'</b> el '+fmtD(s.r.fecha)+'. '+(s.no?(s.r.aviso?'Aviso a Calidad enviado.':'<b>Falta enviar el aviso a las responsables de Calidad.</b>'):'Sin incidencias.')+'</div><p class="row"><button class="b" data-act="inspPrint">🖨️ Imprimir hoja</button>'+(s.no?'<button class="b '+(s.r.aviso?'':'pri')+'" data-act="inspAviso">✉ '+(s.r.aviso?'Volver a avisar':'Avisar a Calidad')+'</button>':'')+((esSuper()||S.isAdmin)?'<button class="b" data-act="inspReabrir">Reabrir</button>':'')+'</p>';
+  let zl='',pl='';
+  def.items.forEach(i=>{
+    if(i.zona!==zl){h+='<h4 style="margin:16px 0 2px">'+esc(i.zona)+'</h4>';zl=i.zona;pl=''}
+    if(i.peligro!==pl){h+='<div class="muted small" style="margin:6px 0 2px;text-transform:uppercase">Peligro: '+esc(i.peligro)+'</div>';pl=i.peligro}
+    const r=it[i.id];let cls='s-pend',res;
+    if(!r)res=ed?'<div class="btns"><button class="b ok" data-act="inspOK" data-it="'+i.id+'">OK</button><button class="b bad" data-act="inspNO" data-it="'+i.id+'">NO OK</button><button class="b" data-act="inspNA" data-it="'+i.id+'" title="No aplica este mes">N/A</button></div>':'<span class="chip pend">Sin revisar</span>';
+    else{
+      const und=ed?' <button class="lnk small" data-act="inspUndo" data-it="'+i.id+'">Deshacer</button>':'';
+      const who=' <span class="muted small">'+fmtD(r.t)+' · '+esc(r.p||'')+'</span>';
+      if(r.r==='OK'){cls='s-ok';res='<span class="chip ok">✔ OK</span>'+who+und}
+      else if(r.r==='N/A'){cls='s-ok';res='<span class="chip">N/A · No aplica</span>'+who+(r.o?'<div class="muted small">'+esc(r.o)+'</div>':'')+und}
+      else{cls='s-bad';res='<span class="chip bad">✖ NO OK</span>'+who+(r.z?'<div style="margin-top:4px">📍 '+esc(r.z)+'</div>':'')+(r.o?'<div style="margin-top:4px">'+esc(r.o)+'</div>':'')+(r.f?'<div class="thumbs">'+fotoFigs(r.f,'Foto')+'</div>':'')+und}
+    }
+    h+='<div class="pt '+cls+'"><div class="pb"><div class="rev">'+esc(i.txt)+'</div>'+res+'</div></div>'
+  });
+  if(ed)h+='<p style="margin:18px 0">'+(s.done<s.n?'<span class="muted small">Faltan '+(s.n-s.done)+' puntos por revisar para poder firmar.</span><br>':'')+'<button class="b pri big" data-act="inspFirmar" '+(s.done<s.n?'disabled':'')+'>✍ Firmar y finalizar</button></p>';
+  return h
+}
+
+async function inspSetItem(t,m,id,val){
+  const cur=inspRec(t,m),items=Object.assign({},inspItems(cur));
+  if(val)items[id]=val;else delete items[id];
+  if(cur)await S.db.doc('insp/'+inspId(t,m)).update({items:items});
+  else await S.db.doc('insp/'+inspId(t,m)).set({tipo:t,periodo:m,estado:'En curso',por:actorName(),porId:mailOf(me()),items:items,noOk:0})
+}
+const inspMark=(r,o,f,z)=>({r:r,o:o||'',f:f||'',z:z||'',t:nowISO(),p:actorName()});
+function openInspNo(t,m,i,na){
+  const body='<div class="kv">'+esc(i.zona)+' · '+esc(i.peligro)+'<br><b>'+esc(i.txt)+'</b></div>'+
+   (na?'':'<label>Zona / ubicación concreta</label><input id="in_z" placeholder="Ej.: boca de descarga 2, puerta de camiones…">')+(na?'<label>Motivo *</label><textarea id="in_o" rows="3" placeholder="Ej.: este mes no ha habido descarga de isoglucosas"></textarea>':'<label>¿Qué has encontrado? *</label><textarea id="in_o" rows="3" placeholder="Ej.: el candado de la boca de descarga 2 no está puesto"></textarea>'+photoField('in_foto','Fotos (recomendable)',false));
+  openSheet((na?'No aplica':'No OK')+' · '+esc(i.zona),body,{label:na?'Marcar como No aplica':'Guardar No OK',cls:na?'pri':'bad',wire:()=>{if(!na)wirePhoto('in_foto')},onSave:async()=>{
+    const o=val('in_o').trim();if(!o){toast(na?'Indica el motivo':'Describe lo que has encontrado');return false}
+    const f=na?'':await savePhotosInc(photos.in_foto_list,photos.in_foto);
+    await inspSetItem(t,m,i.id,inspMark(na?'N/A':'NO OK',o,f,na?'':val('in_z').trim()));
+    return{after:()=>toast(na?'Marcado como No aplica':'No OK guardado · se avisará a Calidad al firmar')}}})
+}
+function openInspFirmar(t,m){
+  const def=INSPS[t],s=inspStat(t,m);
+  if(s.done<s.n){toast('Faltan '+(s.n-s.done)+' puntos por revisar');return}
+  openSheet('Firmar inspección','<div class="kv"><b>'+esc(def.nombre)+'</b> · '+esc(inspMesTxt(m))+'<br>'+s.n+' puntos revisados · '+(s.no?'<b style="color:#c0392b">'+s.no+' No OK</b>':'todo correcto')+'<br>Firma: <b>'+esc(actorName())+'</b></div>'+(s.no?'<p class="muted small">Al firmar se abrirá un correo para avisar a '+esc(inspResp().join('; ')||'las responsables de Calidad')+' de los puntos No OK.</p>':'<p class="muted small">Una vez firmada, solo las responsables de Calidad podrán reabrirla.</p>'),{label:'Firmar y finalizar',onSave:async()=>{
+    await S.db.doc('insp/'+inspId(t,m)).update({estado:'Firmada',firma:actorName(),fecha:todayISO(),noOk:s.no});
+    return{after:()=>{if(s.no)openMail(mailInsp(t,m));else toast('Inspección firmada ✔')}}}})
+}
+function mailInsp(t,m){
+  const def=INSPS[t],r=inspRec(t,m),it=inspItems(r),bad=def.items.filter(i=>it[i.id]&&it[i.id].r==='NO OK');
+  const to=inspResp(),cc=uniq([mailOf(me())]).filter(e=>e&&!to.includes(e));
+  const lines=bad.map(i=>'· '+i.zona+' — '+i.txt+(it[i.id].z?'\n   Ubicación: '+it[i.id].z:'')+'\n   Observación: '+(it[i.id].o||'—')+(it[i.id].f?' ('+String(it[i.id].f).split(',').filter(Boolean).length+' foto(s) en la app)':'')).join('\n');
+  return{to:to,cc:cc,subject:'['+def.nombre+'] '+inspMesTxt(m)+': '+bad.length+' punto(s) No OK',
+   body:'Hola,\n\nEn la inspección "'+def.nombre+'" de '+inspMesTxt(m)+' se '+(bad.length>1?'han':'ha')+' encontrado '+bad.length+' punto(s) No OK:\n\n'+lines+'\n\nInspección firmada por '+((r&&r.firma)||actorName())+'.\nEn la app puedes ver el detalle y las fotos.\n\nPulsa aquí para abrir la app: '+appLinkInsp(t,m)+'\n\nGracias,\n'+miNombre(),
+   onSent:()=>S.db.doc('insp/'+inspId(t,m)).update({aviso:true}).catch(()=>{})}
+}
+function inspPrint(t,m){
+  const def=INSPS[t],r=inspRec(t,m),it=inspItems(r);
+  const cnt=(k,v)=>def.items.filter(i=>i[k]===v).length;
+  let zl='',pl='',rows='';
+  def.items.forEach(i=>{const x=it[i.id]||{};
+    rows+='<tr>'+(i.zona!==zl?'<td rowspan="'+cnt('zona',i.zona)+'"><b>'+esc(i.zona)+'</b></td>':'')+(i.zona!==zl||i.peligro!==pl?'<td rowspan="'+def.items.filter(j=>j.zona===i.zona&&j.peligro===i.peligro).length+'">'+esc(i.peligro)+'</td>':'')+'<td>'+esc(i.txt)+'</td><td class="c">'+(x.r==='OK'?'✔':'')+'</td><td class="c">'+(x.r==='NO OK'?'✖':'')+'</td><td>'+(x.r==='N/A'?'N/A · ':'')+(x.z?esc(x.z)+' · ':'')+esc(x.o||'')+'</td></tr>';zl=i.zona;pl=i.peligro});
+  const w=window.open('','_blank');if(!w){toast('El navegador ha bloqueado la ventana. Permite las ventanas emergentes.');return}
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+esc(def.nombre)+' '+esc(m)+'</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}h1{font-size:18px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border:1px solid #444;padding:5px 7px;vertical-align:top}th{background:#e8edf7}.c{text-align:center;width:40px}.f{display:flex;justify-content:space-between;margin-top:18px}@media print{button{display:none}}</style></head><body><button onclick="print()">Imprimir</button><h1>'+esc(def.nombre.toUpperCase())+'</h1><div>Fecha: '+(r&&r.fecha?fmtD(r.fecha):'')+' · Periodo: '+esc(inspMesTxt(m))+'</div><table><tr><th>ZONA</th><th>PELIGRO</th><th>COMPROBACIONES A REALIZAR</th><th class="c">OK</th><th class="c">No OK</th><th>Observaciones</th></tr>'+rows+'</table><div class="f"><div>Firma revisión: <b>'+esc((r&&r.firma)||'')+'</b></div></div></body></html>');
+  w.document.close()
+}
+
 /* ====================== eventos ====================== */
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,d=t.dataset;
   if(a==='sheetClose'){closeSheet();return}
+  if(a.indexOf('insp')===0){
+    const tp=S.inspTipo,mm=S.inspMes,def=INSPS[tp||d.tipo],it=def&&def.items.find(i=>i.id===d.it);
+    if(a==='inspOpen'){S.inspTipo=d.tipo;S.inspMes=todayISO().slice(0,7);render();window.scrollTo(0,0);return}
+    if(a==='inspBack'){S.inspTipo=null;clearHash();render();return}
+    if(!def)return;
+    if(a==='inspOK'&&it){t.disabled=true;try{await inspSetItem(tp,mm,it.id,inspMark('OK'))}catch(x){toast(errMsg(x));t.disabled=false}return}
+    if(a==='inspNO'&&it){openInspNo(tp,mm,it,false);return}
+    if(a==='inspNA'&&it){openInspNo(tp,mm,it,true);return}
+    if(a==='inspUndo'&&it){t.disabled=true;try{await inspSetItem(tp,mm,it.id,null)}catch(x){toast(errMsg(x));t.disabled=false}return}
+    if(a==='inspFirmar'){openInspFirmar(tp,mm);return}
+    if(a==='inspAviso'){openMail(mailInsp(tp,mm));return}
+    if(a==='inspPrint'){inspPrint(tp,mm);return}
+    if(a==='inspReabrir'){if(!(esSuper()||S.isAdmin))return;try{await S.db.doc('insp/'+inspId(tp,mm)).update({estado:'En curso',aviso:false});toast('Inspección reabierta')}catch(x){toast(errMsg(x))}return}
+    return
+  }
   if(a==='tab'){clearHash();S.tab=d.tab;S.focus=null;render();window.scrollTo(0,0);return}
   if(a==='sendcode'){const em=val('a_email').trim().toLowerCase();if(!/@/.test(em)){toast('Escribe tu correo');return}t.disabled=true;const r=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true}});t.disabled=false;if(r.error){toast('No se pudo enviar el código: '+r.error.message);return}S.auth={step:'code',email:em};render();return}
   if(a==='verifycode'){const code=val('a_code').trim();if(!code){toast('Escribe el código');return}t.disabled=true;const r=await sb.auth.verifyOtp({email:S.auth.email,token:code,type:'email'});t.disabled=false;if(r.error)toast('Código incorrecto o caducado');return}
