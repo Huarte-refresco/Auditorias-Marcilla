@@ -360,7 +360,7 @@ function doRender(){
   if(S.tab==='ajustes'&&!S.isAdmin)S.tab='inicio';
   if(S.tab==='partes'&&!canAudit()&&!S.focus)S.tab='inicio';
   if(S.tab==='revision'&&!canSeeVidrios())S.tab='inicio';
-  if(S.tab==='insp'&&!canAudit())S.tab='inicio';
+  if(S.tab==='insp'&&!canAudit()&&!S.partes.some(x=>origenOf(x)==='Inspecciones'&&(esMio(x)||canResolve(x))))S.tab='inicio';
   if(S.tab==='informe')ensureRep();
   const V={inicio:vInicio,revision:vRevision,hk:vHK,insp:vInsp,partes:vPartes,informe:vInforme,ajustes:vAjustes};
   app.innerHTML=hdr()+'<main>'+V[S.tab]()+'</main>'+nav();
@@ -396,7 +396,7 @@ function nav(){
   const cnt=o=>S.partes.filter(x=>origenOf(x)===o&&x.estado==='Abierto'&&(esMio(x)||canResolve(x))).length;
   const bV=sup?0:cnt('Vidrios'),bH=sup?0:cnt('Housekeeping');
   const tabs=[['inicio','🏠','Inicio','',0]];if(canSeeVidrios())tabs.push(['revision','🔍','Vidrios',bV]);tabs.push(['hk','📝','Housekeeping',bH]);
-  if(canAudit())tabs.push(['insp','🛡️','Inspecciones',inspPend()]);
+  if(canAudit())tabs.push(['insp','🛡️','Inspecciones',inspPend()]);else if(cnt('Inspecciones'))tabs.push(['insp','🛡️','Inspecciones',cnt('Inspecciones')]);
   if(sup)tabs.push(['partes','🛠️','Incidencias',S.partes.filter(x=>x.estado==='Realizado').length]);
   tabs.push(['informe','🖨️','Informe',0]);if(S.isAdmin)tabs.push(['ajustes','⚙️','Ajustes',0]);
   return '<nav class="nav">'+tabs.map(t=>'<button class="'+(S.tab===t[0]?'on':'')+'" data-act="tab" data-tab="'+t[0]+'"><span class="ic">'+t[1]+'</span>'+t[2]+(t[3]?'<span class="bd">'+t[3]+'</span>':'')+'</button>').join('')+'</nav>'
@@ -460,7 +460,7 @@ function vInicio(){
     if(venc.length)h+='<h3>Fuera de plazo</h3>'+venc.map(x=>parteCard(x)).join('');
   }else{
     h+='<h3>Lo que tienes pendiente</h3>';
-    [['Vidrios','revision','🔍'],['Housekeeping','hk','📝']].filter(o=>o[0]!=='Vidrios'||canSeeVidrios()).forEach(o=>{
+    [['Vidrios','revision','🔍'],['Housekeeping','hk','📝'],['Inspecciones','insp','🛡️']].filter(o=>(o[0]!=='Vidrios'||canSeeVidrios())&&(o[0]!=='Inspecciones'||abiertos.some(x=>origenOf(x)==='Inspecciones'&&(esMio(x)||canResolve(x))))).forEach(o=>{
       const l=abiertos.filter(x=>origenOf(x)===o[0]&&(esMio(x)||canResolve(x))),v=l.filter(isOverdue).length,prox=l.map(x=>x.fechaPrevista).filter(Boolean).sort()[0];
       h+='<div class="card" style="border-left:5px solid '+(v?'#c0301c':l.length?'#d98a00':'#0a7a46')+'"><div class="row"><b class="grow" style="font-size:16px">'+o[2]+' '+o[0]+'</b><span class="chip '+(l.length?(v?'bad':'pend'):'ok')+'">'+(l.length?l.length+' pendiente'+(l.length>1?'s':''):'✔ al día')+'</span></div>'+(l.length?'<div class="muted small">'+(v?v+' fuera de plazo · ':'')+(prox?'la más próxima vence el '+fmtD(prox):'')+'</div><p style="margin-top:8px"><button class="b pri sm" data-act="tab" data-tab="'+o[1]+'">Ver y cerrar</button></p>':'<div class="muted small">No tienes incidencias pendientes.</div>')+'</div>'});
   }
@@ -474,10 +474,11 @@ function misIncs(origen){
   const val=(canAudit())?ls.filter(x=>x.estado==='Realizado'):[];
   const nTodas=mine.length,soloYo=S.misF==='yo'&&!!p0;
   if(soloYo)mine=mine.filter(x=>x.resp===p0.id);
-  let h='<h3>'+(origen==='Vidrios'?'Incidencias de vidrios':'Incidencias de Housekeeping')+' pendientes'+(mine.length?' ('+mine.length+')':'')+'</h3>';
+  const ot=origen==='Vidrios'?'vidrios':origen==='Inspecciones'?'inspecciones':'Housekeeping';
+  let h='<h3>Incidencias de '+ot+' pendientes'+(mine.length?' ('+mine.length+')':'')+'</h3>';
   if(nTodas||soloYo)h+='<div class="row" style="margin-bottom:8px"><div class="grow"><select data-set="misF"><option value="dpto" '+(!soloYo?'selected':'')+'>Ver: las de mi departamento</option><option value="yo" '+(soloYo?'selected':'')+'>Ver: solo las asignadas a mi nombre</option></select></div></div>';
-  h+=mine.length?mine.map(x=>parteCard(x)).join(''):'<div class="empty">'+(soloYo?'No tienes incidencias asignadas a tu nombre':'No tienes incidencias pendientes de '+(origen==='Vidrios'?'vidrios':'Housekeeping'))+' ✔</div>';
-  if(val.length)h+='<h3>Por validar (Apto calidad) — '+(origen==='Vidrios'?'vidrios':'Housekeeping')+' ('+val.length+')</h3>'+val.map(x=>parteCard(x)).join('');
+  h+=mine.length?mine.map(x=>parteCard(x)).join(''):'<div class="empty">'+(soloYo?'No tienes incidencias asignadas a tu nombre':'No tienes incidencias pendientes de '+ot)+' ✔</div>';
+  if(val.length)h+='<h3>Por validar (Apto calidad) — '+ot+' ('+val.length+')</h3>'+val.map(x=>parteCard(x)).join('');
   return h
 }
 function vRevision(){
@@ -548,9 +549,11 @@ function openHK(){
 
 /* ---------- Incidencias ---------- */
 function parteCard(x){
-  const pr=personaById(x.resp),ov=isOverdue(x),hk=origenOf(x)==='Housekeeping',dp=deptOf(x);
+  const pr=personaById(x.resp),ov=isOverdue(x),hk=origenOf(x)==='Housekeeping',ins=origenOf(x)==='Inspecciones',dp=deptOf(x);
   let h='<article class="card parte e-'+esc(x.estado)+(ov?' venc':'')+'"><div class="row"><b class="grow">'+esc(x.id)+' <span class="chip">'+esc(origenOf(x))+'</span></b><span class="chip '+(x.estado==='Cerrado'?'ok':x.estado==='Realizado'?'':'warn')+'">'+esc(x.estado)+'</span></div>';
-  if(hk){
+  if(ins){
+    h+='<h4>'+esc(x.zona)+' — '+esc(x.elemento)+'</h4>'+(x.resumen?'<p><b>Encontrado:</b> '+esc(x.resumen)+'</p>':'')+'<p><b>Acción a realizar:</b> '+esc(x.accion)+'</p>';
+  }else if(hk){
     h+='<h4>'+esc(x.zona)+' — NCm/NCM '+esc(x.ncm||x.elemento)+(x.tipo?' · '+esc(x.tipo):'')+'</h4><p><b>Resumen:</b> '+esc(x.resumen)+'</p><p><b>Análisis de causas:</b> '+esc(x.causas)+'</p><p><b>Acciones correctivas/preventivas:</b> '+esc(x.accion)+'</p>';
   }else{
     h+='<h4>'+esc(x.zona)+' — '+esc(x.elemento)+'</h4><p>'+esc(x.accion)+'</p>';
@@ -558,7 +561,7 @@ function parteCard(x){
   h+='<div class="meta"><span>Abierto: '+fmtD(x.fecha)+'</span><span>Resuelve: '+esc(dp||'(sin asignar)')+(pr?' · '+esc(pr.nombre):'')+'</span><span>Prevista: '+fmtD(x.fechaPrevista)+(ov?' <span class="chip bad">fuera de plazo</span>':'')+'</span></div>';
   h+='<div class="thumbs">'+fotoFigs(x.fotoIni,'Detección')+fotoFigs(x.fotoFin,'Resuelto')+'</div>';
   if(x.estado!=='Abierto'){
-    if(hk)h+='<div class="kv">'+(x.accionRealizada?'<b>Acción realizada:</b> '+esc(x.accionRealizada)+'<br>':'')+'<b>Hecho por:</b> '+esc(x.operario)+' · <b>Fecha real:</b> '+fmtD(x.fechaReal)+(x.comentarios?'<br><b>Comentarios:</b> '+esc(x.comentarios):'')+'</div>';
+    if(hk||ins)h+='<div class="kv">'+(x.accionRealizada?'<b>Acción realizada:</b> '+esc(x.accionRealizada)+'<br>':'')+'<b>Hecho por:</b> '+esc(x.operario)+' · <b>Fecha real:</b> '+fmtD(x.fechaReal)+(x.comentarios?'<br><b>Comentarios:</b> '+esc(x.comentarios):'')+'</div>';
     else h+='<div class="kv"><b>Acción realizada:</b> '+esc(x.accionRealizada)+'<br><b>Limpieza de zona:</b> '+(x.limpiezaZona?'Sí':'No')+' · <b>Sin materiales/herramientas olvidados:</b> '+(x.sinMateriales?'Sí':'No')+'<br><b>Operario:</b> '+esc(x.operario)+' · <b>Fecha real:</b> '+fmtD(x.fechaReal)+(x.comentarios?'<br><b>Comentarios:</b> '+esc(x.comentarios):'')+'</div>';
   }
   if(x.estado==='Cerrado'&&x.aptoPor)h+='<div class="kv"><b>Apto calidad:</b> '+esc(x.aptoPor)+' · '+fmtD(x.aptoFecha)+(x.aptoComentario?' · '+esc(x.aptoComentario):'')+'</div>';
@@ -584,7 +587,7 @@ function vPartes(){
   let h='<h2>Incidencias</h2>';
   if(S.focus)h+='<p><button class="b sm" data-act="clearFocus">'+(canAudit()?'← Ver todas las incidencias':'← Volver al inicio')+'</button></p>';
   else{
-    h+='<div class="row"><div class="grow"><select data-set="fEstado">'+['Abierto','Realizado','Cerrado','Todos'].map(x=>'<option '+(x===S.fEstado?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="grow"><select data-set="fOrigen">'+['Todos','Vidrios','Housekeeping'].map(x=>'<option '+(x===S.fOrigen?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="grow"><select data-set="fResp"><option value="mios" '+(S.fResp==='mios'?'selected':'')+'>Mi departamento</option><option value="yo" '+(S.fResp==='yo'?'selected':'')+'>Asignadas a mí</option><option value="todos" '+(S.fResp==='todos'?'selected':'')+'>Todas</option></select></div></div>';
+    h+='<div class="row"><div class="grow"><select data-set="fEstado">'+['Abierto','Realizado','Cerrado','Todos'].map(x=>'<option '+(x===S.fEstado?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="grow"><select data-set="fOrigen">'+['Todos','Vidrios','Housekeeping','Inspecciones'].map(x=>'<option '+(x===S.fOrigen?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="grow"><select data-set="fResp"><option value="mios" '+(S.fResp==='mios'?'selected':'')+'>Mi departamento</option><option value="yo" '+(S.fResp==='yo'?'selected':'')+'>Asignadas a mí</option><option value="todos" '+(S.fResp==='todos'?'selected':'')+'>Todas</option></select></div></div>';
     h+='<div class="row" style="margin-top:8px"><div class="grow"><select data-set="fDpto">'+['Todos'].concat(S.deptos.map(d=>d.nombre).sort()).map(x=>'<option '+(x===S.fDpto?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div><div class="grow"><input type="month" data-set="fMes" value="'+esc(S.fMes)+'" title="Mes (vacío = todos)"></div></div>';
     if(isCal()||S.isAdmin){
       const por={};S.partes.filter(x=>x.estado==='Abierto'&&deptOf(x)).forEach(x=>{(por[deptOf(x)]=por[deptOf(x)]||[]).push(x)});
@@ -822,7 +825,7 @@ const linkTxt=id=>'\n\n'+(id?'Pulsa aquí para ver la incidencia: ':'Pulsa aquí
 const miNombre=()=>actorName();
 function mailNuevoParte(x){
   const d=destParte(x),hk=origenOf(x)==='Housekeeping';
-  const cuerpo=hk
+  const cuerpo=origenOf(x)==='Inspecciones'?('Calidad ha detectado una incidencia en una inspección que debe resolver '+deptOf(x)+':\n\nNº: '+x.id+'\nZona: '+x.zona+'\nPunto / comprobación: '+x.elemento+(x.resumen?'\nEncontrado: '+x.resumen:'')+'\nAcción a realizar: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista)):hk
    ?'Calidad ha abierto una no conformidad de Housekeeping que debe resolver '+deptOf(x)+':\n\nNº: '+x.id+'\nNCm/NCM: '+(x.ncm||x.elemento)+(x.tipo?'\nTipo: '+x.tipo:'')+'\nSección de detección: '+x.zona+'\nResumen: '+x.resumen+'\nAnálisis de causas: '+x.causas+'\nAcciones correctivas/preventivas: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista)
    :'Calidad ha detectado una no conformidad en la revisión de vidrios y acrílicos que debe resolver '+deptOf(x)+':\n\nParte: '+x.id+'\nZona: '+x.zona+'\nElemento: '+x.elemento+'\nAcción a realizar: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista);
   return{srv:{tipo:'nueva',id:x.id},to:d.para,cc:d.cc,subject:'['+origenOf(x)+'] Nueva incidencia '+x.id+' · '+x.zona,body:'Hola,\n\n'+cuerpo+'\n\nPor favor, entra en la app de Auditorías de planta, realiza la acción y márcala como "Hecho" con una foto.'+linkTxt(x.id)+'\n\nGracias,\n'+miNombre(),
@@ -932,9 +935,9 @@ function openNoOk(pt,st){
   }})
 }
 function openHecho(x){
-  const p=me(),hk=origenOf(x)==='Housekeeping';
+  const p=me(),ins=origenOf(x)==='Inspecciones',hk=origenOf(x)==='Housekeeping'||ins;
   const body=hk
-   ?'<div class="kv"><b>'+esc(x.zona+' — NCm/NCM '+(x.ncm||x.elemento))+'</b><br>'+esc(x.accion)+'</div><label>Acción realizada</label><textarea id="f_real" rows="2"></textarea><label>Comentarios</label><input id="f_com">'+photoField('f_foto','Foto de evidencia',fotoReq('hkHecho'))
+   ?'<div class="kv"><b>'+esc(x.zona+' — '+(ins?x.elemento:'NCm/NCM '+(x.ncm||x.elemento)))+'</b><br>'+esc(x.accion)+'</div><label>Acción realizada</label><textarea id="f_real" rows="2"></textarea><label>Comentarios</label><input id="f_com">'+photoField('f_foto','Foto de evidencia',fotoReq('hkHecho'))
    :'<div class="kv"><b>'+esc(x.zona+' — '+x.elemento)+'</b><br>'+esc(x.accion)+'</div><label>Acción realizada *</label><textarea id="f_real" rows="3"></textarea><label>Operario *</label><input id="f_oper" value="'+esc(actorName())+'"><label>Limpieza de zona *</label><select id="f_limp"><option value="">—</option><option value="1">Sí</option><option value="0">No</option></select><label>Ausencia de materiales / herramientas *</label><select id="f_mat"><option value="">—</option><option value="1">Sí, no queda nada</option><option value="0">No</option></select><label>Comentarios</label><input id="f_com">'+photoField('f_foto','Foto del trabajo terminado',fotoReq('v',x.pid));
   openSheet('Incidencia '+x.id+' · Hecho',body,{label:'Marcar como hecho',wire:()=>wirePhoto('f_foto'),onSave:async()=>{
     const real=val('f_real').trim(),ph=photos.f_foto;
@@ -947,7 +950,7 @@ function openHecho(x){
       if(!real||!op||!l||!m||(!ph&&fotoReq('v',x.pid))){toast('Rellena todos los campos y añade la foto');return false}
       upd={accionRealizada:real,operario:op,limpiezaZona:l==='1',sinMateriales:m==='1',comentarios:val('f_com').trim()};
     }
-    const cierraYa=hk&&!S.config.validarHK;
+    const cierraYa=hk&&!ins&&!S.config.validarHK;
     const fids=await savePhotosInc(photos.f_foto_list,ph);
     Object.assign(upd,{estado:cierraYa?'Cerrado':'Realizado',fechaReal:todayISO(),fotoFin:fids,aptoComentario:''});
     await S.db.doc('partes/'+x.id).update(upd);
@@ -1094,6 +1097,7 @@ function inspDet(x){
 }
 
 function vInsp(){
+  if(!canAudit())return '<h2>Inspecciones</h2><p class="muted">Incidencias de las inspecciones de Calidad que tienes asignadas.</p>'+misIncs('Inspecciones');
   let h='<h2>Inspecciones de Calidad</h2>';
   if(S.inspErr&&!S.insp.length)h+='<div class="warnbox">No se pueden leer las inspecciones'+(S.isAdmin?' ('+esc(S.inspErr)+'). Si es la primera vez, ejecuta en Supabase el archivo <b>crear_tabla_inspecciones.sql</b>.':'. Avisa al administrador.')+'</div>';
   const t=S.inspTipo;
@@ -1122,7 +1126,7 @@ function vInsp(){
       const who=' <span class="muted small">'+fmtD(r.t)+' · '+esc(r.p||'')+'</span>';
       if(r.r==='OK'){cls='s-ok';res='<span class="chip ok">✔ '+(pl?'Correcto':'OK')+'</span>'+who+und}
       else if(r.r==='N/A'){cls='s-ok';res='<span class="chip">N/A · No aplica</span>'+who+(r.o?'<div class="muted small">'+esc(r.o)+'</div>':'')+und}
-      else{cls='s-bad';res='<span class="chip bad">✖ '+(pl?'INCIDENCIA':'NO OK')+'</span>'+who+(inspDet(r)?'<div style="margin-top:4px"><b>'+esc(inspDet(r))+'</b></div>':'')+(r.z?'<div style="margin-top:4px">📍 '+esc(r.z)+'</div>':'')+(r.o?'<div style="margin-top:4px">'+esc(r.o)+'</div>':'')+(r.f?'<div class="thumbs">'+fotoFigs(r.f,'Foto')+'</div>':'')+'<div style="margin-top:6px">'+(r.av?'<span class="chip ok">✉ Avisada a Calidad</span> <button class="lnk small" data-act="inspAviso" data-it="'+i.id+'">Volver a avisar</button>':(canAudit()?'<button class="b pri sm" data-act="inspAviso" data-it="'+i.id+'">✉ Avisar a Calidad</button>':''))+'</div>'+und}
+      else{cls='s-bad';res='<span class="chip bad">✖ '+(pl?'INCIDENCIA':'NO OK')+'</span>'+who+(inspDet(r)?'<div style="margin-top:4px"><b>'+esc(inspDet(r))+'</b></div>':'')+(r.z?'<div style="margin-top:4px">📍 '+esc(r.z)+'</div>':'')+(r.o?'<div style="margin-top:4px">'+esc(r.o)+'</div>':'')+(r.f?'<div class="thumbs">'+fotoFigs(r.f,'Foto')+'</div>':'')+'<div style="margin-top:6px">'+(r.av?'<span class="chip ok">✉ Avisada a Calidad</span> <button class="lnk small" data-act="inspAviso" data-it="'+i.id+'">Volver a avisar</button>':(canAudit()?'<button class="b pri sm" data-act="inspAviso" data-it="'+i.id+'">✉ Avisar a Calidad</button>':''))+'</div>'+inspIncHtml(r,i)+und}
     }
     h+='<div class="pt '+cls+'"><div class="pb"><div class="rev">'+(pl?'<b>'+esc(i.txt)+'</b>':esc(i.txt))+'</div>'+res+'</div></div>'
   });
@@ -1138,6 +1142,30 @@ async function inspSetMany(t,m,vals){
 }
 const inspSetItem=(t,m,id,v)=>{const o={};o[id]=v;return inspSetMany(t,m,o)};
 const inspMark=(r,o,f,z,c)=>({r:r,o:o||'',f:f||'',z:z||'',c:c||null,t:nowISO(),p:actorName()});
+
+function inspIncHtml(r,i){
+  if(r.inc){const x=S.partes.find(p=>p.id===r.inc),pr=x&&personaById(x.resp);
+    return '<div class="kv" style="margin-top:6px">👤 Incidencia <button class="lnk small" data-act="verparte" data-id="'+esc(r.inc)+'">'+esc(r.inc)+'</button>'+(x?' · <b>'+esc(x.estado)+'</b> · Resuelve: '+esc(deptOf(x)||'—')+(pr?' · '+esc(pr.nombre):'')+(x.fechaPrevista?' · prevista '+fmtD(x.fechaPrevista):''):'')+'</div>'}
+  return canAudit()?'<div style="margin-top:6px"><button class="b sm" data-act="inspAsignar" data-it="'+i.id+'">👤 Asignar a un responsable</button></div>':''
+}
+function openInspAsignar(t,m,i){
+  const x=inspItems(inspRec(t,m))[i.id];
+  if(!x||x.r!=='NO OK'){toast('Solo se asignan los puntos con incidencia');return}
+  if(x.inc){toast('Ya tiene la incidencia '+x.inc);return}
+  const prev=iso(addDays(new Date(),Number(S.config.plazoDias)||14));
+  const enc=[inspDet(x),x.z?'('+x.z+')':'',x.o].filter(Boolean).join(' · ');
+  openSheet('Asignar a un responsable','<div class="kv"><b>'+esc(i.zona)+'</b><br>'+esc(i.txt)+(enc?'<br><span class="muted small">'+esc(enc)+'</span>':'')+'</div><label>Departamento que lo resuelve *</label><select id="a_dpto">'+optsDeptos('')+'</select><label>Responsable concreto (opcional)</label><select id="a_resp"><option value="">—</option>'+S.personas.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nombre)+(p.departamento?' · '+esc(p.departamento):'')+'</option>').join('')+'</select><label>Acción a realizar *</label><textarea id="a_accion" rows="3" placeholder="Ej.: poner el candado en la boca de descarga 2"></textarea><label>Fecha prevista *</label><input type="date" id="a_prev" value="'+prev+'"><p class="muted small">Se crea una incidencia que le aparece al responsable en la app (con las fotos del técnico) y se abre un correo para avisarle. Después podrá reasignarla a otro responsable.</p>',{label:'Crear incidencia y avisar',
+   wire:()=>{const r=$('#a_resp'),d=$('#a_dpto');r.onchange=()=>{const p=personaById(r.value);if(p&&p.departamento&&!d.value)d.value=p.departamento}},
+   onSave:async()=>{
+    const dpto=val('a_dpto'),resp=val('a_resp'),accion=val('a_accion').trim(),pv=val('a_prev');
+    if(!dpto||!accion||!pv){toast('Elige el departamento, escribe la acción y la fecha');return false}
+    const id='I'+todayISO().slice(2).replace(/-/g,'')+'-'+Math.random().toString(36).slice(2,5).toUpperCase();
+    const parte={origen:'Inspecciones',fecha:todayISO(),linea:'INSP',zona:i.zona,elemento:i.txt+(x.z?' ('+x.z+')':''),accion:accion,resumen:enc,pid:i.id,rid:inspId(t,m),dpto:dpto,resp:resp||'',creadoPor:actorName(),fotoIni:x.f||'',fechaPrevista:pv,estado:'Abierto',avisoEnviado:false};
+    await S.db.doc('partes/'+id).set(parte);
+    await inspSetItem(t,m,i.id,Object.assign({},x,{inc:id}));
+    return{after:()=>{toast('Incidencia '+id+' creada');notify(mailNuevoParte(Object.assign({id:id},parte)))}}
+  }})
+}
 function openInspNo(t,m,i,na){
   const pl=!!INSPS[t].plaga;
   let body='<div class="kv">'+esc(i.zona)+(i.peligro?' · '+esc(i.peligro):'')+'<br><b>'+esc(i.txt)+'</b></div>';
@@ -1198,6 +1226,7 @@ document.addEventListener('click',async e=>{
     if(a==='inspZona'){const v={};def.items.forEach(i=>{if(i.zona===d.z&&!inspItems(inspRec(tp,mm))[i.id])v[i.id]=inspMark('OK')});if(!Object.keys(v).length)return;t.disabled=true;try{await inspSetMany(tp,mm,v);toast(Object.keys(v).length+' puntos marcados como correctos')}catch(x){toast(errMsg(x));t.disabled=false}return}
     if(a==='inspTodo'){const v={};def.items.forEach(i=>{if(!inspItems(inspRec(tp,mm))[i.id])v[i.id]=inspMark('OK')});const n=Object.keys(v).length;if(!n)return;if(!confirm('Marcar los '+n+' puntos que faltan como correctos?'))return;t.disabled=true;try{await inspSetMany(tp,mm,v);toast(n+' puntos marcados como correctos')}catch(x){toast(errMsg(x));t.disabled=false}return}
     if(a==='inspFirmar'){openInspFirmar(tp,mm);return}
+    if(a==='inspAsignar'&&it){openInspAsignar(tp,mm,it);return}
     if(a==='inspAviso'&&it){openMail(mailInspItem(tp,mm,it));return}
     if(a==='inspPrint'){inspPrint(tp,mm);return}
     if(a==='inspReabrir'){if(!(esSuper()||S.isAdmin))return;try{await S.db.doc('insp/'+inspId(tp,mm)).update({estado:'En curso',aviso:false});toast('Inspección reabierta')}catch(x){toast(errMsg(x))}return}
