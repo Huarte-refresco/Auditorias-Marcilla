@@ -48,7 +48,7 @@ const DEFAULT_SECC=Object.values(HK_SEC);
 const S={db:null,auth:{step:'email',email:''},started:false,account:null,emails:[],siteId:null,driveId:null,fatal:null,isAdmin:false,personas:[],deptos:[],puntos:[],revs:{},partes:[],
  config:{plazoDias:14,edicion:'Edición 1',desde:'2026-10-01',respDefault:'',dptoDefault:'',seccionesDeteccion:DEFAULT_SECC,validarHK:false},
  loaded:{},persona:null,tab:'inicio',linea:null,perF:'Todas',inPer:'Todas',inOff:0,resPer:'mes',resMes:todayISO().slice(0,7),resOrig:'Todos',soloPend:true,off:0,
- fEstado:'Abierto',fResp:null,hkFEstado:null,hkFResp:null,misF:'dpto',insp:[],inspErr:null,inspTipo:null,inspMes:todayISO().slice(0,7),fOrigen:'Todos',fDpto:'Todos',fMes:'',focus:null,
+ fEstado:'Abierto',fResp:null,hkFEstado:null,hkFResp:null,misF:'dpto',insp:[],inspErr:null,inspTipo:null,inspMes:'',fOrigen:'Todos',fDpto:'Todos',fMes:'',focus:null,
  repTab:'hoja',repLinea:null,repMes:todayISO().slice(0,7),repAll:false,repOpen:false,rep:{key:'',revs:[],loading:false},
  ajLinea:'Todas',nombreSugerido:'',actor:null};
 const photos={};
@@ -311,7 +311,7 @@ async function notify(m){
 }
 
 /* ====================== arranque y acceso ====================== */
-function applyHash(){const m=/^#parte=(.+)$/.exec(location.hash||'');if(m){S.focus=decodeURIComponent(m[1]);S.tab='partes'}const q=/^#insp=([a-z0-9]+)_(\d{4}-\d{2})$/.exec(location.hash||'');if(q){S.tab='insp';S.inspTipo=q[1];S.inspMes=q[2]}}
+function applyHash(){const m=/^#parte=(.+)$/.exec(location.hash||'');if(m){S.focus=decodeURIComponent(m[1]);S.tab='partes'}const q=/^#insp=([a-z0-9]+)_(\d{4}-\d{2}(?:-\d{2})?)$/.exec(location.hash||'');if(q){S.tab='insp';S.inspTipo=q[1];S.inspMes=q[2]}}
 function clearHash(){try{if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
 window.addEventListener('hashchange',()=>{applyHash();render()});
 let rq=0;function render(){cancelAnimationFrame(rq);rq=requestAnimationFrame(doRender)}
@@ -1036,7 +1036,12 @@ function openPunto(id){
 
 /* ====================== Inspecciones de Calidad ======================
    Cada inspección es un check list periódico que solo ven Calidad y administradores.
-   Para añadir otra inspección basta con añadir una entrada en INSPS (zona · peligro · comprobación). */
+   Para añadir otra inspección basta con añadir una entrada en INSPS.
+   · Normal: zona · peligro · comprobación (OK / NO OK / N/A)
+   · plaga:true: puntos de control de plagas (Correcto / Incidencia con producto, porta cebo, capturas y zona) */
+const TRAMP_MAR=[["RI1","PLANTA GENERAL"],["RI2","PLANTA GENERAL"],["RI3","M1"],["RI4","M1"],["RI5","M2"],["RI6","M2"],["RI7","M3"],["RI8","M3"],["RI9","M4"],["RI10","M5"],["RI11","PEATONAL M5"],["RI12","PEATONAL POZO 2"],["RI13","ABATIBLE PALÉ"],["RI14","ABATIBLE PALÉ"],["RI15","PLANTA GENERAL"],["RI16","PLANTA GENERAL"],["RI17","ALMACEN MANTENIMIENTO"],["RI18","ALMACEN MANTENIMIENTO"],["RI19","ALMACEN INGREDIENTES PREFORMAS"],["RI20","MUELLE 6"],["RI21","PEATONAL MUELLE 6"],["RI22","M7"],["RI23","M7"],["RI24","M8"],["RI25","M8"],["RI26","M9"],["RI27","M9"],["RI28","ALMACEN MATERIA PRIMA ENTRADA"],["RI29","ALMACEN MATERIA PRIMA"],["RI30","ALMACEN MATERIA PRIMA"],["RI31","ALMACEN MATERIA PRIMA"],["RI32","PASILLO ALMACEN MATERIA PRIMA L8"],["RI33","PEATONAL DESP. L8"],["RI34","ABATIBLE DESP. L8"],["RI35","AGRUPADORA L8"],["RI36","AGRUPADORA L8"],["RI37","ABATIBLE PASTER L8"],["RI38","ABATIBLE PASTER L8"],["RI39","LLENADORA L8"],["RI40","LLENADORA L8"],["RI41","LLENADORA L8"],["RI42","LLENADORA L8"],["RI43","ENTRADA L8"],["RI44","AGRUPADORA L7"],["RI45","PASTER L7"],["RI46","DESP. L7"],["RI47","DESP. L7"],["RI48","CIP"],["RI49","CIP"],["RI50","TRATAMIENTO"],["RI51","TRATAMIENTO"],["RI52","GLUCOSAS"],["RI53","GLUCOSAS"],["RI54","CONTROL"],["RI55","ALMACEN INGREDIENTES"],["RI56","ALMACEN INGREDIENTES"],["RI57","TALLER"],["RI58","SOPLADORA"],["RI59","SOPLADORA"],["RI60","SOPLADORA-JARABES"],["RI61","BAÑO VESTUARIO HOMBRES"],["RI62","BAÑO VESTUARIO MUJERES"],["RI63","ALMACEN LATAS LLENADORA"],["RI64","ALMACEN LATAS LLENADORA"],["RI65","CARPA 1"],["RI66","CARPA 1"],["RI67","CARPA 1"],["RI68","CARPA 1"],["RI69","P.VERDE SALIDA FRENT.C2"],["RI70","P.VERDE SALIDA FRENT.C2"],["RI71","CARPA 2"],["RI72","CARPA 2"],["RI73","CARPA 2"],["RI74","CARPA 2"],["RI75","CARPA 2"],["RI76","CARPA 2"],["RI77","CARPA 2"],["RI78","CARPA 2"],["RI79","CARPA 3"],["RI80","CARPA 3"],["RI81","CARPA 3"],["RI82","CARPA 3"],["RI83","CARPA 3"],["RI84","CARPA 3"],["RI85","CARPA 3"]];
+const TRAMP_RIB=[["RI1","RIBERAGUA"],["RI2","RIBERAGUA"],["RI3","RIBERAGUA"],["RI4","RIBERAGUA"],["RI5","RIBERAGUA"],["RI6","RIBERAGUA"],["RI7","RIBERAGUA"],["RI8","RIBERAGUA"],["RI9","RIBERAGUA"],["RI10","RIBERAGUA"],["RI11","RIBERAGUA"],["RI12","RIBERAGUA"],["RI13","RIBERAGUA"],["RI14","RIBERAGUA"],["RI15","RIBERAGUA"],["RI16","RIBERAGUA"],["RI17","RIBERAGUA"],["RI18","RIBERAGUA"],["RI19","RIBERAGUA"]];
+const trampas=(l,p)=>l.map((r,i)=>({id:p+pad(i+1),zona:r[1],peligro:'',txt:r[0]}));
 const INSPS={
  fooddef:{nombre:'Check list Food Defense',icon:'🛡️',per:'Mensual',desc:'Accesos, agua, azúcar, isoglucosas y APQ. Si algo está No OK se avisa a las responsables de Calidad.',
   items:[
@@ -1053,94 +1058,124 @@ const INSPS={
    ['SILO AZÚCAR','CONTAMINACIÓN AZÚCAR','Comprobar puerta del depósito cerrada con llave.'],
    ['BOCAS DESCARGA ISOGLUCOSAS','CONTAMINACIÓN ISOGLUCOSAS','Comprobación de bocas de descarga de isoglucosas cerradas con candado.'],
    ['APQ (Corrosivos)','USO PARA SABOTAJE','Comprobación de que el APQ está cerrado con candado.']
-  ].map((r,i)=>({id:'fd'+pad(i+1),zona:r[0],peligro:r[1],txt:r[2]}))}
+  ].map((r,i)=>({id:'fd'+pad(i+1),zona:r[0],peligro:r[1],txt:r[2]}))},
+ plagasmar:{nombre:'Revisión plagas Marcilla',icon:'🪰',per:'Semanal',plaga:true,desc:'Puntos de control de plagas de la planta de Marcilla (RI1–RI85): lámina adhesiva, porta cebo, capturas y limpieza de la zona.',items:trampas(TRAMP_MAR,'pm')},
+ plagasrib:{nombre:'Revisión plagas Riberagua',icon:'🪰',per:'Semanal',plaga:true,desc:'Puntos de control de plagas de Riberagua (RI1–RI19): lámina adhesiva, porta cebo, capturas y limpieza de la zona.',items:trampas(TRAMP_RIB,'pr')}
 };
 const MESES_I=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const inspMesTxt=m=>MESES_I[Number(String(m).slice(5,7))-1]+' '+String(m).slice(0,4);
+const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/864e5+1)/7)};
+const inspSem=t=>INSPS[t].per==='Semanal';
+const inspCur=t=>inspSem(t)?periodFor('Semanal',new Date(),0).inicio:todayISO().slice(0,7);
+function inspPerTxt(t,m){
+  if(inspSem(t)){const d=parseD(m),e=addDays(d,6);return 'semana '+isoWeek(d)+' ('+pad(d.getDate())+'/'+pad(d.getMonth()+1)+' – '+pad(e.getDate())+'/'+pad(e.getMonth()+1)+'/'+e.getFullYear()+')'}
+  return MESES_I[Number(String(m).slice(5,7))-1]+' '+String(m).slice(0,4)
+}
 const inspId=(t,m)=>t+'_'+m;
 const inspRec=(t,m)=>S.insp.find(x=>x.id===inspId(t,m))||null;
 const inspItems=r=>(r&&r.items)||{};
 function inspStat(t,m){const def=INSPS[t],r=inspRec(t,m),it=inspItems(r);const n=def.items.length,done=def.items.filter(i=>it[i.id]).length,no=def.items.filter(i=>it[i.id]&&it[i.id].r==='NO OK').length;return{r:r,n:n,done:done,no:no,firmada:!!r&&r.estado==='Firmada'}}
-const inspPend=()=>canAudit()?Object.keys(INSPS).filter(t=>!inspStat(t,todayISO().slice(0,7)).firmada).length:0;
+const inspPend=()=>canAudit()?Object.keys(INSPS).filter(t=>!inspStat(t,inspCur(t)).firmada).length:0;
 const inspResp=()=>{const ids=S.config.inspResp;const l=(ids&&ids.length)?ids.map(personaById).filter(Boolean):S.personas.filter(p=>/nuria|asun\S*\s+garde/i.test(p.nombre||''));const e=uniq(l.map(mailOf).filter(Boolean));return e.length?e:destCalidad().para};
 const appLinkInsp=(t,m)=>String(CFG.appUrl||(location.origin+location.pathname)).split('#')[0]+'#insp='+t+'_'+m;
-function inspMeses(){const a=[],d=new Date();for(let i=0;i<12;i++){a.push(iso(new Date(d.getFullYear(),d.getMonth()-i,1)).slice(0,7))}if(S.inspMes&&!a.includes(S.inspMes))a.push(S.inspMes);return a}
+function inspPeriodos(t){
+  const a=[];
+  if(inspSem(t)){for(let i=0;i<26;i++)a.push(periodFor('Semanal',new Date(),-i).inicio)}
+  else{const d=new Date();for(let i=0;i<12;i++)a.push(iso(new Date(d.getFullYear(),d.getMonth()-i,1)).slice(0,7))}
+  if(S.inspMes&&!a.includes(S.inspMes))a.push(S.inspMes);return a
+}
+/* Qué ha encontrado el técnico en un punto No OK (puntos de plagas) */
+function inspDet(x){
+  if(!x)return '';const c=x.c||{},l=[];
+  if(c.pr)l.push('lámina adhesiva en mal estado');if(c.po)l.push('porta cebo roto o sucio');if(c.ca)l.push('capturas: '+c.ca);if(c.zl)l.push('zona próxima sucia');
+  return l.join(' · ')
+}
 
 function vInsp(){
   let h='<h2>Inspecciones de Calidad</h2>';
   if(S.inspErr&&!S.insp.length)h+='<div class="warnbox">No se pueden leer las inspecciones'+(S.isAdmin?' ('+esc(S.inspErr)+'). Si es la primera vez, ejecuta en Supabase el archivo <b>crear_tabla_inspecciones.sql</b>.':'. Avisa al administrador.')+'</div>';
   const t=S.inspTipo;
   if(!t||!INSPS[t]){
-    const m0=todayISO().slice(0,7);
     h+='<p class="muted">Check lists periódicos del equipo de Calidad. Solo los ven Calidad y los administradores.</p>';
-    h+=Object.keys(INSPS).map(k=>{const d=INSPS[k],s=inspStat(k,m0);
-      const chip=s.firmada?'<span class="chip ok">✔ Firmada'+(s.no?' · '+s.no+' No OK':'')+'</span>':s.done?'<span class="chip pend">En curso · '+s.done+'/'+s.n+'</span>':'<span class="chip pend">Pendiente este mes</span>';
-      return '<div class="pt '+(s.firmada?(s.no?'s-bad':'s-ok'):'s-pend')+'"><div class="pb"><div class="rev">'+d.icon+' '+esc(d.nombre)+'</div><div class="meta"><span class="chip">'+esc(d.per)+'</span><span>'+esc(inspMesTxt(m0))+'</span></div><div class="muted small">'+esc(d.desc)+'</div><div style="margin-top:6px">'+chip+' <button class="b pri sm" data-act="inspOpen" data-tipo="'+esc(k)+'">'+(s.firmada?'Ver':'Abrir')+'</button></div></div></div>'}).join('');
+    h+=Object.keys(INSPS).map(k=>{const d=INSPS[k],m0=inspCur(k),s=inspStat(k,m0);
+      const chip=s.firmada?'<span class="chip ok">✔ Firmada'+(s.no?' · '+s.no+' con incidencia':'')+'</span>':s.done?'<span class="chip pend">En curso · '+s.done+'/'+s.n+'</span>':'<span class="chip pend">Pendiente '+(inspSem(k)?'esta semana':'este mes')+'</span>';
+      return '<div class="pt '+(s.firmada?(s.no?'s-bad':'s-ok'):'s-pend')+'"><div class="pb"><div class="rev">'+d.icon+' '+esc(d.nombre)+'</div><div class="meta"><span class="chip">'+esc(d.per)+'</span><span>'+esc(inspPerTxt(k,m0))+'</span></div><div class="muted small">'+esc(d.desc)+'</div><div style="margin-top:6px">'+chip+' <button class="b pri sm" data-act="inspOpen" data-tipo="'+esc(k)+'">'+(s.firmada?'Ver':'Abrir')+'</button></div></div></div>'}).join('');
     return h
   }
-  const def=INSPS[t],m=S.inspMes,s=inspStat(t,m),it=inspItems(s.r),ed=canAudit()&&!s.firmada;
+  const def=INSPS[t],m=S.inspMes,s=inspStat(t,m),it=inspItems(s.r),ed=canAudit()&&!s.firmada,pl=!!def.plaga;
   h+='<p><button class="lnk" data-act="inspBack">‹ Todas las inspecciones</button></p><h3>'+def.icon+' '+esc(def.nombre)+'</h3>';
-  h+='<label>Mes de la inspección</label><select data-set="inspMes">'+inspMeses().map(x=>{const st=inspStat(t,x);return '<option value="'+x+'" '+(x===m?'selected':'')+'>'+esc(inspMesTxt(x))+' · '+(st.firmada?'✔ firmada'+(st.no?' ('+st.no+' No OK)':''):st.done?'en curso '+st.done+'/'+st.n:'pendiente')+'</option>'}).join('')+'</select>';
-  h+='<div class="muted small" style="margin:8px 0">'+s.done+' de '+s.n+' puntos revisados'+(s.no?' · <b style="color:#c0392b">'+s.no+' No OK</b>':'')+'</div>';
+  h+='<label>'+(inspSem(t)?'Semana':'Mes')+' de la inspección</label><select data-set="inspMes">'+inspPeriodos(t).map(x=>{const st=inspStat(t,x);return '<option value="'+x+'" '+(x===m?'selected':'')+'>'+esc(inspPerTxt(t,x))+' · '+(st.firmada?'✔ firmada'+(st.no?' ('+st.no+' incid.)':''):st.done?'en curso '+st.done+'/'+st.n:'pendiente')+'</option>'}).join('')+'</select>';
+  h+='<div class="muted small" style="margin:8px 0">'+s.done+' de '+s.n+' puntos revisados'+(s.no?' · <b style="color:#c0392b">'+s.no+(pl?' con incidencia':' No OK')+'</b>':'')+'</div>';
+  if(pl&&ed)h+='<div class="muted small" style="margin-bottom:6px">Pulsa <b>Correcto</b> si la lámina adhesiva está bien, el porta cebo limpio y sin roturas, no hay capturas y la zona está limpia. Si no, pulsa <b>Incidencia</b>. Con «Todo correcto» de cada zona marcas de una vez los puntos que no tengan nada.</div>';
   if(s.firmada)h+='<div style="margin:8px 0;padding:10px 12px;border-radius:8px;background:#e8f5ec;border:1px solid #b9dfc4">✔ Inspección firmada por <b>'+esc(s.r.firma||s.r.por||'')+'</b> el '+fmtD(s.r.fecha)+'. '+(s.no?(s.r.aviso?'Aviso a Calidad enviado.':'<b>Falta enviar el aviso a las responsables de Calidad.</b>'):'Sin incidencias.')+'</div><p class="row"><button class="b" data-act="inspPrint">🖨️ Imprimir hoja</button>'+(s.no?'<button class="b '+(s.r.aviso?'':'pri')+'" data-act="inspAviso">✉ '+(s.r.aviso?'Volver a avisar':'Avisar a Calidad')+'</button>':'')+((esSuper()||S.isAdmin)?'<button class="b" data-act="inspReabrir">Reabrir</button>':'')+'</p>';
-  let zl='',pl='';
+  let zl='',pl2='';
+  const zonaPend=z=>def.items.filter(i=>i.zona===z&&!it[i.id]).length;
   def.items.forEach(i=>{
-    if(i.zona!==zl){h+='<h4 style="margin:16px 0 2px">'+esc(i.zona)+'</h4>';zl=i.zona;pl=''}
-    if(i.peligro!==pl){h+='<div class="muted small" style="margin:6px 0 2px;text-transform:uppercase">Peligro: '+esc(i.peligro)+'</div>';pl=i.peligro}
+    if(i.zona!==zl){const np=zonaPend(i.zona);h+='<h4 style="margin:16px 0 2px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+esc(i.zona)+(pl&&ed&&np?' <button class="b ok sm" data-act="inspZona" data-z="'+esc(i.zona)+'">✔ Todo correcto ('+np+')</button>':'')+'</h4>';zl=i.zona;pl2=''}
+    if(i.peligro&&i.peligro!==pl2){h+='<div class="muted small" style="margin:6px 0 2px;text-transform:uppercase">Peligro: '+esc(i.peligro)+'</div>';pl2=i.peligro}
     const r=it[i.id];let cls='s-pend',res;
-    if(!r)res=ed?'<div class="btns"><button class="b ok" data-act="inspOK" data-it="'+i.id+'">OK</button><button class="b bad" data-act="inspNO" data-it="'+i.id+'">NO OK</button><button class="b" data-act="inspNA" data-it="'+i.id+'" title="No aplica este mes">N/A</button></div>':'<span class="chip pend">Sin revisar</span>';
+    if(!r)res=ed?'<div class="btns"><button class="b ok" data-act="inspOK" data-it="'+i.id+'">'+(pl?'Correcto':'OK')+'</button><button class="b bad" data-act="inspNO" data-it="'+i.id+'">'+(pl?'Incidencia':'NO OK')+'</button><button class="b" data-act="inspNA" data-it="'+i.id+'" title="'+(pl?'Punto retirado o inaccesible':'No aplica este mes')+'">N/A</button></div>':'<span class="chip pend">Sin revisar</span>';
     else{
       const und=ed?' <button class="lnk small" data-act="inspUndo" data-it="'+i.id+'">Deshacer</button>':'';
       const who=' <span class="muted small">'+fmtD(r.t)+' · '+esc(r.p||'')+'</span>';
-      if(r.r==='OK'){cls='s-ok';res='<span class="chip ok">✔ OK</span>'+who+und}
+      if(r.r==='OK'){cls='s-ok';res='<span class="chip ok">✔ '+(pl?'Correcto':'OK')+'</span>'+who+und}
       else if(r.r==='N/A'){cls='s-ok';res='<span class="chip">N/A · No aplica</span>'+who+(r.o?'<div class="muted small">'+esc(r.o)+'</div>':'')+und}
-      else{cls='s-bad';res='<span class="chip bad">✖ NO OK</span>'+who+(r.z?'<div style="margin-top:4px">📍 '+esc(r.z)+'</div>':'')+(r.o?'<div style="margin-top:4px">'+esc(r.o)+'</div>':'')+(r.f?'<div class="thumbs">'+fotoFigs(r.f,'Foto')+'</div>':'')+und}
+      else{cls='s-bad';res='<span class="chip bad">✖ '+(pl?'INCIDENCIA':'NO OK')+'</span>'+who+(inspDet(r)?'<div style="margin-top:4px"><b>'+esc(inspDet(r))+'</b></div>':'')+(r.z?'<div style="margin-top:4px">📍 '+esc(r.z)+'</div>':'')+(r.o?'<div style="margin-top:4px">'+esc(r.o)+'</div>':'')+(r.f?'<div class="thumbs">'+fotoFigs(r.f,'Foto')+'</div>':'')+und}
     }
-    h+='<div class="pt '+cls+'"><div class="pb"><div class="rev">'+esc(i.txt)+'</div>'+res+'</div></div>'
+    h+='<div class="pt '+cls+'"><div class="pb"><div class="rev">'+(pl?'<b>'+esc(i.txt)+'</b>':esc(i.txt))+'</div>'+res+'</div></div>'
   });
-  if(ed)h+='<p style="margin:18px 0">'+(s.done<s.n?'<span class="muted small">Faltan '+(s.n-s.done)+' puntos por revisar para poder firmar.</span><br>':'')+'<button class="b pri big" data-act="inspFirmar" '+(s.done<s.n?'disabled':'')+'>✍ Firmar y finalizar</button></p>';
+  if(ed)h+='<p style="margin:18px 0">'+(s.done<s.n?'<span class="muted small">Faltan '+(s.n-s.done)+' puntos por revisar para poder firmar.</span><br>':'')+(pl&&s.done<s.n?'<button class="b ok" data-act="inspTodo">✔ Marcar todo lo que falta como correcto</button> ':'')+'<button class="b pri big" data-act="inspFirmar" '+(s.done<s.n?'disabled':'')+'>✍ Firmar y finalizar</button></p>';
   return h
 }
 
-async function inspSetItem(t,m,id,val){
+async function inspSetMany(t,m,vals){
   const cur=inspRec(t,m),items=Object.assign({},inspItems(cur));
-  if(val)items[id]=val;else delete items[id];
+  Object.keys(vals).forEach(id=>{if(vals[id])items[id]=vals[id];else delete items[id]});
   if(cur)await S.db.doc('insp/'+inspId(t,m)).update({items:items});
   else await S.db.doc('insp/'+inspId(t,m)).set({tipo:t,periodo:m,estado:'En curso',por:actorName(),porId:mailOf(me()),items:items,noOk:0})
 }
-const inspMark=(r,o,f,z)=>({r:r,o:o||'',f:f||'',z:z||'',t:nowISO(),p:actorName()});
+const inspSetItem=(t,m,id,v)=>{const o={};o[id]=v;return inspSetMany(t,m,o)};
+const inspMark=(r,o,f,z,c)=>({r:r,o:o||'',f:f||'',z:z||'',c:c||null,t:nowISO(),p:actorName()});
 function openInspNo(t,m,i,na){
-  const body='<div class="kv">'+esc(i.zona)+' · '+esc(i.peligro)+'<br><b>'+esc(i.txt)+'</b></div>'+
-   (na?'':'<label>Zona / ubicación concreta</label><input id="in_z" placeholder="Ej.: boca de descarga 2, puerta de camiones…">')+(na?'<label>Motivo *</label><textarea id="in_o" rows="3" placeholder="Ej.: este mes no ha habido descarga de isoglucosas"></textarea>':'<label>¿Qué has encontrado? *</label><textarea id="in_o" rows="3" placeholder="Ej.: el candado de la boca de descarga 2 no está puesto"></textarea>'+photoField('in_foto','Fotos (recomendable)',false));
-  openSheet((na?'No aplica':'No OK')+' · '+esc(i.zona),body,{label:na?'Marcar como No aplica':'Guardar No OK',cls:na?'pri':'bad',wire:()=>{if(!na)wirePhoto('in_foto')},onSave:async()=>{
-    const o=val('in_o').trim();if(!o){toast(na?'Indica el motivo':'Describe lo que has encontrado');return false}
+  const pl=!!INSPS[t].plaga;
+  let body='<div class="kv">'+esc(i.zona)+(i.peligro?' · '+esc(i.peligro):'')+'<br><b>'+esc(i.txt)+'</b></div>';
+  if(na)body+='<label>Motivo *</label><textarea id="in_o" rows="3" placeholder="'+(pl?'Ej.: punto retirado, no se puede acceder…':'Ej.: este mes no ha habido descarga de isoglucosas')+'"></textarea>';
+  else if(pl)body+='<label>¿Qué has encontrado? *</label><label style="font-weight:400"><input type="checkbox" id="c_pr"> Lámina adhesiva en mal estado</label><label style="font-weight:400"><input type="checkbox" id="c_po"> Porta cebo roto o sucio</label><label style="font-weight:400"><input type="checkbox" id="c_zl"> Zona próxima al punto sucia</label><label>Capturas (nº y tipo de insecto)</label><input id="c_ca" placeholder="Ej.: 3 moscas, 1 polilla"><label>Observaciones</label><textarea id="in_o" rows="2" placeholder="Qué has hecho (cambio de lámina, limpieza…)"></textarea>'+photoField('in_foto','Fotos (recomendable)',false);
+  else body+='<label>Zona / ubicación concreta</label><input id="in_z" placeholder="Ej.: boca de descarga 2, puerta de camiones…"><label>¿Qué has encontrado? *</label><textarea id="in_o" rows="3" placeholder="Ej.: el candado de la boca de descarga 2 no está puesto"></textarea>'+photoField('in_foto','Fotos (recomendable)',false);
+  openSheet((na?'No aplica':pl?'Incidencia':'No OK')+' · '+esc(i.txt),body,{label:na?'Marcar como No aplica':'Guardar',cls:na?'pri':'bad',wire:()=>{if(!na)wirePhoto('in_foto')},onSave:async()=>{
+    const o=val('in_o').trim();let c=null;
+    if(!na&&pl){const ch=id=>{const e=document.getElementById(id);return !!(e&&e.checked)};c={pr:ch('c_pr'),po:ch('c_po'),zl:ch('c_zl'),ca:val('c_ca').trim()};if(!c.pr&&!c.po&&!c.zl&&!c.ca){toast('Marca qué has encontrado o anota las capturas');return false}}
+    else if(!o){toast(na?'Indica el motivo':'Describe lo que has encontrado');return false}
     const f=na?'':await savePhotosInc(photos.in_foto_list,photos.in_foto);
-    await inspSetItem(t,m,i.id,inspMark(na?'N/A':'NO OK',o,f,na?'':val('in_z').trim()));
-    return{after:()=>toast(na?'Marcado como No aplica':'No OK guardado · se avisará a Calidad al firmar')}}})
+    await inspSetItem(t,m,i.id,inspMark(na?'N/A':'NO OK',o,f,(na||pl)?'':val('in_z').trim(),c));
+    return{after:()=>toast(na?'Marcado como No aplica':'Incidencia guardada · se avisará a Calidad al firmar')}}})
 }
 function openInspFirmar(t,m){
   const def=INSPS[t],s=inspStat(t,m);
   if(s.done<s.n){toast('Faltan '+(s.n-s.done)+' puntos por revisar');return}
-  openSheet('Firmar inspección','<div class="kv"><b>'+esc(def.nombre)+'</b> · '+esc(inspMesTxt(m))+'<br>'+s.n+' puntos revisados · '+(s.no?'<b style="color:#c0392b">'+s.no+' No OK</b>':'todo correcto')+'<br>Firma: <b>'+esc(actorName())+'</b></div>'+(s.no?'<p class="muted small">Al firmar se abrirá un correo para avisar a '+esc(inspResp().join('; ')||'las responsables de Calidad')+' de los puntos No OK.</p>':'<p class="muted small">Una vez firmada, solo las responsables de Calidad podrán reabrirla.</p>'),{label:'Firmar y finalizar',onSave:async()=>{
+  openSheet('Firmar inspección','<div class="kv"><b>'+esc(def.nombre)+'</b> · '+esc(inspPerTxt(t,m))+'<br>'+s.n+' puntos revisados · '+(s.no?'<b style="color:#c0392b">'+s.no+(def.plaga?' con incidencia':' No OK')+'</b>':'todo correcto')+'<br>Firma: <b>'+esc(actorName())+'</b></div>'+(s.no?'<p class="muted small">Al firmar se abrirá un correo para avisar a '+esc(inspResp().join('; ')||'las responsables de Calidad')+'.</p>':'<p class="muted small">Una vez firmada, solo las responsables de Calidad podrán reabrirla.</p>'),{label:'Firmar y finalizar',onSave:async()=>{
     await S.db.doc('insp/'+inspId(t,m)).update({estado:'Firmada',firma:actorName(),fecha:todayISO(),noOk:s.no});
     return{after:()=>{if(s.no)openMail(mailInsp(t,m));else toast('Inspección firmada ✔')}}}})
 }
 function mailInsp(t,m){
   const def=INSPS[t],r=inspRec(t,m),it=inspItems(r),bad=def.items.filter(i=>it[i.id]&&it[i.id].r==='NO OK');
   const to=inspResp(),cc=uniq([mailOf(me())]).filter(e=>e&&!to.includes(e));
-  const lines=bad.map(i=>'· '+i.zona+' — '+i.txt+(it[i.id].z?'\n   Ubicación: '+it[i.id].z:'')+'\n   Observación: '+(it[i.id].o||'—')+(it[i.id].f?' ('+String(it[i.id].f).split(',').filter(Boolean).length+' foto(s) en la app)':'')).join('\n');
-  return{to:to,cc:cc,subject:'['+def.nombre+'] '+inspMesTxt(m)+': '+bad.length+' punto(s) No OK',
-   body:'Hola,\n\nEn la inspección "'+def.nombre+'" de '+inspMesTxt(m)+' se '+(bad.length>1?'han':'ha')+' encontrado '+bad.length+' punto(s) No OK:\n\n'+lines+'\n\nInspección firmada por '+((r&&r.firma)||actorName())+'.\nEn la app puedes ver el detalle y las fotos.\n\nPulsa aquí para abrir la app: '+appLinkInsp(t,m)+'\n\nGracias,\n'+miNombre(),
+  const lines=bad.map(i=>{const x=it[i.id],nf=String(x.f||'').split(',').filter(Boolean).length;return '· '+i.zona+' — '+i.txt+(inspDet(x)?'\n   Encontrado: '+inspDet(x):'')+(x.z?'\n   Ubicación: '+x.z:'')+(x.o?'\n   Observación: '+x.o:'')+(nf?' ('+nf+' foto(s) en la app)':'')}).join('\n');
+  const pl=!!def.plaga;
+  return{to:to,cc:cc,subject:'['+def.nombre+'] '+inspPerTxt(t,m)+': '+bad.length+(pl?' punto(s) con incidencia':' punto(s) No OK'),
+   body:'Hola,\n\nEn la inspección "'+def.nombre+'" de '+(inspSem(t)?'la ':'')+inspPerTxt(t,m)+' se '+(bad.length>1?'han':'ha')+' encontrado '+bad.length+(pl?' punto(s) con incidencia':' punto(s) No OK')+':\n\n'+lines+'\n\nInspección firmada por '+((r&&r.firma)||actorName())+'.\nEn la app puedes ver el detalle y las fotos.\n\nPulsa aquí para abrir la app: '+appLinkInsp(t,m)+'\n\nGracias,\n'+miNombre(),
    onSent:()=>S.db.doc('insp/'+inspId(t,m)).update({aviso:true}).catch(()=>{})}
 }
 function inspPrint(t,m){
-  const def=INSPS[t],r=inspRec(t,m),it=inspItems(r);
+  const def=INSPS[t],r=inspRec(t,m),it=inspItems(r),pl=!!def.plaga;
   const cnt=(k,v)=>def.items.filter(i=>i[k]===v).length;
-  let zl='',pl='',rows='';
+  let zl='',pz='',rows='';
   def.items.forEach(i=>{const x=it[i.id]||{};
-    rows+='<tr>'+(i.zona!==zl?'<td rowspan="'+cnt('zona',i.zona)+'"><b>'+esc(i.zona)+'</b></td>':'')+(i.zona!==zl||i.peligro!==pl?'<td rowspan="'+def.items.filter(j=>j.zona===i.zona&&j.peligro===i.peligro).length+'">'+esc(i.peligro)+'</td>':'')+'<td>'+esc(i.txt)+'</td><td class="c">'+(x.r==='OK'?'✔':'')+'</td><td class="c">'+(x.r==='NO OK'?'✖':'')+'</td><td>'+(x.r==='N/A'?'N/A · ':'')+(x.z?esc(x.z)+' · ':'')+esc(x.o||'')+'</td></tr>';zl=i.zona;pl=i.peligro});
+    if(pl){const c=x.c||{};
+      rows+='<tr>'+(i.zona!==zl?'<td rowspan="'+def.items.filter(j=>j.zona===i.zona).length+'"><b>'+esc(i.zona)+'</b></td>':'')+'<td>'+esc(i.txt)+'</td><td class="c">'+(x.r==='OK'?'✔':x.r==='NO OK'?(c.pr?'✖':'✔'):'')+'</td><td class="c">'+(x.r==='OK'?'✔':x.r==='NO OK'?(c.po?'✖':'✔'):'')+'</td><td class="c">'+(x.r==='OK'?'No':x.r==='NO OK'?(c.ca?esc(c.ca):'No'):'')+'</td><td class="c">'+(x.r==='OK'?'✔':x.r==='NO OK'?(c.zl?'✖':'✔'):'')+'</td><td>'+(x.r==='N/A'?'N/A · ':'')+esc(x.o||'')+'</td></tr>';zl=i.zona;return}
+    rows+='<tr>'+(i.zona!==zl?'<td rowspan="'+cnt('zona',i.zona)+'"><b>'+esc(i.zona)+'</b></td>':'')+(i.zona!==zl||i.peligro!==pz?'<td rowspan="'+def.items.filter(j=>j.zona===i.zona&&j.peligro===i.peligro).length+'">'+esc(i.peligro)+'</td>':'')+'<td>'+esc(i.txt)+'</td><td class="c">'+(x.r==='OK'?'✔':'')+'</td><td class="c">'+(x.r==='NO OK'?'✖':'')+'</td><td>'+(x.r==='N/A'?'N/A · ':'')+(x.z?esc(x.z)+' · ':'')+esc(x.o||'')+'</td></tr>';zl=i.zona;pz=i.peligro});
+  const head=pl?'<tr><th>ZONA</th><th>PUNTO</th><th class="c">Lámina adhesiva</th><th class="c">Porta cebo</th><th class="c">Capturas</th><th class="c">Zona limpia</th><th>Observaciones</th></tr>':'<tr><th>ZONA</th><th>PELIGRO</th><th>COMPROBACIONES A REALIZAR</th><th class="c">OK</th><th class="c">No OK</th><th>Observaciones</th></tr>';
   const w=window.open('','_blank');if(!w){toast('El navegador ha bloqueado la ventana. Permite las ventanas emergentes.');return}
-  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+esc(def.nombre)+' '+esc(m)+'</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}h1{font-size:18px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border:1px solid #444;padding:5px 7px;vertical-align:top}th{background:#e8edf7}.c{text-align:center;width:40px}.f{display:flex;justify-content:space-between;margin-top:18px}@media print{button{display:none}}</style></head><body><button onclick="print()">Imprimir</button><h1>'+esc(def.nombre.toUpperCase())+'</h1><div>Fecha: '+(r&&r.fecha?fmtD(r.fecha):'')+' · Periodo: '+esc(inspMesTxt(m))+'</div><table><tr><th>ZONA</th><th>PELIGRO</th><th>COMPROBACIONES A REALIZAR</th><th class="c">OK</th><th class="c">No OK</th><th>Observaciones</th></tr>'+rows+'</table><div class="f"><div>Firma revisión: <b>'+esc((r&&r.firma)||'')+'</b></div></div></body></html>');
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+esc(def.nombre)+' '+esc(m)+'</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}h1{font-size:18px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border:1px solid #444;padding:4px 6px;vertical-align:top}th{background:#e8edf7}.c{text-align:center;width:60px}.f{display:flex;justify-content:space-between;margin-top:18px}tr{page-break-inside:avoid}@media print{button{display:none}}</style></head><body><button onclick="print()">Imprimir</button><h1>'+esc(def.nombre.toUpperCase())+'</h1><div>Fecha: '+(r&&r.fecha?fmtD(r.fecha):'')+' · Periodo: '+esc(inspPerTxt(t,m))+'</div><table>'+head+rows+'</table><div class="f"><div>Firma revisión: <b>'+esc((r&&r.firma)||'')+'</b></div></div></body></html>');
   w.document.close()
 }
 
@@ -1150,13 +1185,15 @@ document.addEventListener('click',async e=>{
   if(a==='sheetClose'){closeSheet();return}
   if(a.indexOf('insp')===0){
     const tp=S.inspTipo,mm=S.inspMes,def=INSPS[tp||d.tipo],it=def&&def.items.find(i=>i.id===d.it);
-    if(a==='inspOpen'){S.inspTipo=d.tipo;S.inspMes=todayISO().slice(0,7);render();window.scrollTo(0,0);return}
+    if(a==='inspOpen'){S.inspTipo=d.tipo;S.inspMes=inspCur(d.tipo);render();window.scrollTo(0,0);return}
     if(a==='inspBack'){S.inspTipo=null;clearHash();render();return}
     if(!def)return;
     if(a==='inspOK'&&it){t.disabled=true;try{await inspSetItem(tp,mm,it.id,inspMark('OK'))}catch(x){toast(errMsg(x));t.disabled=false}return}
     if(a==='inspNO'&&it){openInspNo(tp,mm,it,false);return}
     if(a==='inspNA'&&it){openInspNo(tp,mm,it,true);return}
     if(a==='inspUndo'&&it){t.disabled=true;try{await inspSetItem(tp,mm,it.id,null)}catch(x){toast(errMsg(x));t.disabled=false}return}
+    if(a==='inspZona'){const v={};def.items.forEach(i=>{if(i.zona===d.z&&!inspItems(inspRec(tp,mm))[i.id])v[i.id]=inspMark('OK')});if(!Object.keys(v).length)return;t.disabled=true;try{await inspSetMany(tp,mm,v);toast(Object.keys(v).length+' puntos marcados como correctos')}catch(x){toast(errMsg(x));t.disabled=false}return}
+    if(a==='inspTodo'){const v={};def.items.forEach(i=>{if(!inspItems(inspRec(tp,mm))[i.id])v[i.id]=inspMark('OK')});const n=Object.keys(v).length;if(!n)return;if(!confirm('Marcar los '+n+' puntos que faltan como correctos?'))return;t.disabled=true;try{await inspSetMany(tp,mm,v);toast(n+' puntos marcados como correctos')}catch(x){toast(errMsg(x));t.disabled=false}return}
     if(a==='inspFirmar'){openInspFirmar(tp,mm);return}
     if(a==='inspAviso'){openMail(mailInsp(tp,mm));return}
     if(a==='inspPrint'){inspPrint(tp,mm);return}
