@@ -855,17 +855,20 @@ function openReasignar(x){
   const todas=S.personas.filter(p=>p.email).slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
   const mios=todas.filter(p=>p.departamento===dp||inDept(p,dp)),otros=todas.filter(p=>!mios.includes(p));
   const op=p=>'<option value="'+esc(p.id)+'" '+(p.id===x.resp?'selected':'')+'>'+esc(p.nombre)+(p.rol?' · '+esc(p.rol):'')+(p.departamento&&p.departamento!==dp?' · '+esc(p.departamento):'')+(p.id===x.resp?' (actual)':'')+'</option>';
-  openSheet('Reasignar '+x.id,'<div class="kv"><b>'+esc(x.zona)+'</b><br>'+esc(x.elemento||x.ncm||'')+'<br><span class="muted small">Ahora: '+(act?esc(act.nombre):'sin responsable concreto ('+esc(dp||'sin departamento')+')')+'</span></div><label>¿Quién debe solucionarla? *</label><select id="r_p"><option value="">—</option>'+(mios.length?'<optgroup label="'+esc(dp||'Mi departamento')+'">'+mios.map(op).join('')+'</optgroup>':'')+(otros.length?'<optgroup label="Otros departamentos">'+otros.map(op).join('')+'</optgroup>':'')+'</select><label>Mensaje para esa persona (opcional)</label><textarea id="r_m" rows="2" placeholder="Ej.: te la paso porque es de tu zona"></textarea><p class="muted small">Se le abrirá un correo para avisarle. La incidencia pasará a su lista de pendientes.</p>',{label:'Reasignar',onSave:async()=>{
-    const id=val('r_p');if(!id){toast('Elige a la persona');return false}
-    if(id===x.resp){toast('Ya está asignada a esa persona');return false}
-    const n=personaById(id);if(!n){toast('Persona no encontrada');return false}
+  openSheet('Reasignar '+x.id,'<div class="kv"><b>'+esc(x.zona)+'</b><br>'+esc(x.elemento||x.ncm||'')+'<br><span class="muted small">Ahora: '+(act?esc(act.nombre):'sin responsable concreto ('+esc(dp||'sin departamento')+')')+'</span></div><label>¿Quién debe solucionarla? *</label><select id="r_p"><option value="">—</option>'+(mios.length?'<optgroup label="'+esc(dp||'Mi departamento')+'">'+mios.map(op).join('')+'</optgroup>':'')+(otros.length?'<optgroup label="Otros departamentos">'+otros.map(op).join('')+'</optgroup>':'')+'</select><label>Departamento que la resuelve *</label><select id="r_d">'+optsDeptos(dp)+'</select><p class="muted small">Al elegir a una persona, el departamento cambia solo al suyo. Si la incidencia sigue en el departamento anterior, le seguirá saliendo a ese departamento.</p><label>Mensaje para esa persona (opcional)</label><textarea id="r_m" rows="2" placeholder="Ej.: te la paso porque es de tu zona"></textarea><p class="muted small">Se abrirá un correo para avisar. La incidencia pasará a su lista de pendientes.</p>',{label:'Reasignar',wire:()=>{const sp=$('#r_p'),sd=$('#r_d');sp.onchange=()=>{const q=personaById(sp.value);if(q&&q.departamento)sd.value=q.departamento}},onSave:async()=>{
+    const id=val('r_p'),nd=val('r_d');
+    if(!nd){toast('Elige el departamento');return false}
+    if(!id&&nd===dp){toast('Elige a la persona o cambia el departamento');return false}
+    if(id&&id===x.resp&&nd===dp){toast('Ya está asignada a esa persona');return false}
+    const n=id?personaById(id):null;if(id&&!n){toast('Persona no encontrada');return false}
     const msg=val('r_m').trim();
-    await S.db.doc('partes/'+x.id).update({resp:id});
+    await S.db.doc('partes/'+x.id).update({resp:id||'',dpto:nd});
     const hk=origenOf(x)==='Housekeeping';
     const det=hk?'NCm/NCM: '+(x.ncm||x.elemento)+(x.tipo?'\nTipo: '+x.tipo:'')+'\nSección: '+x.zona+'\nResumen: '+x.resumen+'\nAcciones: '+x.accion:'Zona: '+x.zona+'\nElemento: '+x.elemento+'\nAcción a realizar: '+x.accion;
-    const m={to:[n.email],cc:uniq([mailOf(act),mailOf(me())].filter(Boolean)).filter(e=>e!==mailOf(n)),subject:'['+origenOf(x)+'] Incidencia '+x.id+' reasignada a ti · '+(x.zona||''),
-      body:'Hola '+String(n.nombre||'').split(' ')[0]+',\n\n'+miNombre()+' te ha asignado la incidencia '+x.id+' para que la soluciones:\n\n'+det+'\nFecha prevista: '+fmtD(x.fechaPrevista)+(msg?'\n\nMensaje: '+msg:'')+'\n\nPor favor, entra en la app de Auditorías de planta, realiza la acción y márcala como "Hecho"'+(fotoReq(hk?'hkHecho':'v',x.pid)?' con una foto':'')+'.'+linkTxt(x.id)+'\n\nGracias,\n'+miNombre()};
-    return{after:()=>{toast('Incidencia reasignada a '+n.nombre);openMail(m)}}
+    const dn=n?{para:[n.email],cc:[]}:dest(nd,'');
+    const m={to:dn.para,cc:uniq([mailOf(act),mailOf(me())].concat(dn.cc||[]).filter(Boolean)).filter(e=>!dn.para.includes(e)),subject:'['+origenOf(x)+'] Incidencia '+x.id+' reasignada '+(n?'a ti':'a '+nd)+' · '+(x.zona||''),
+      body:'Hola '+(n?String(n.nombre||'').split(' ')[0]:'equipo de '+nd)+',\n\n'+miNombre()+(n?' te ha asignado':' ha asignado a '+nd)+' la incidencia '+x.id+' para que la '+(n?'soluciones':'solucionéis')+':\n\n'+det+'\nFecha prevista: '+fmtD(x.fechaPrevista)+(msg?'\n\nMensaje: '+msg:'')+'\n\nPor favor, entra en la app de Auditorías de planta, realiza la acción y márcala como "Hecho"'+(fotoReq(hk?'hkHecho':'v',x.pid)?' con una foto':'')+'.'+linkTxt(x.id)+'\n\nGracias,\n'+miNombre()};
+    return{after:()=>{toast('Incidencia reasignada a '+(n?n.nombre:nd));openMail(m)}}
   }})
 }
 function openEditParte(x){
