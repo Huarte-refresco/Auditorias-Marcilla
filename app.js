@@ -1075,7 +1075,7 @@ const TRAMP_MAR=[["RI1","PLANTA GENERAL"],["RI2","PLANTA GENERAL"],["RI3","M1"],
 const TRAMP_RIB=[["RI1","RIBERAGUA"],["RI2","RIBERAGUA"],["RI3","RIBERAGUA"],["RI4","RIBERAGUA"],["RI5","RIBERAGUA"],["RI6","RIBERAGUA"],["RI7","RIBERAGUA"],["RI8","RIBERAGUA"],["RI9","RIBERAGUA"],["RI10","RIBERAGUA"],["RI11","RIBERAGUA"],["RI12","RIBERAGUA"],["RI13","RIBERAGUA"],["RI14","RIBERAGUA"],["RI15","RIBERAGUA"],["RI16","RIBERAGUA"],["RI17","RIBERAGUA"],["RI18","RIBERAGUA"],["RI19","RIBERAGUA"]];
 const CHK_ROE=[['pr','Lámina adhesiva en mal estado','Lámina adhesiva'],['po','Porta cebo roto o sucio','Porta cebo'],['zl','Zona próxima sucia','Zona limpia']];
 const CHK_INS=[['sc','Sin corriente / no funciona','Funciona'],['pr','Lámina adhesiva dañada o por sustituir','Lámina adhesiva'],['zl','Equipo sucio o dañado','Limpieza']];
-const INSECT=[["I1","PLANTA GENERAL"],["I2","PLANTA GENERAL"],["I3","PLANTA GENERAL"],["I4","PLANTA GENERAL"],["I5","PLANTA GENERAL"],["I6","PLANTA GENERAL"],["I7","PLANTA GENERAL"],["I8","PLANTA GENERAL"],["I9","PLANTA GENERAL"],["I10","PLANTA GENERAL"],["I11","PLANTA GENERAL"],["I12","PLANTA GENERAL"],["I13","PLANTA GENERAL"],["I14","PLANTA GENERAL"],["I15","PLANTA GENERAL"],["I16","PLANTA GENERAL"],["I17","PLANTA GENERAL"],["I18","PLANTA GENERAL"],["I19","PLANTA GENERAL"],["I20 · ZAR 1","PLANTA GENERAL"],["I21","PLANTA GENERAL"],["I22","PLANTA GENERAL"],["I23","PLANTA GENERAL"],["I24","PLANTA GENERAL"],["I25","PLANTA GENERAL"],["I26","PLANTA GENERAL"],["I27","PLANTA GENERAL"],["I28","PLANTA GENERAL"],["I29","PLANTA GENERAL"],["I30","PLANTA GENERAL"],["I31","PLANTA GENERAL"],["I32","PLANTA GENERAL"],["I33","CARPA 1"],["I34","CARPA 1"],["I35","CARPA 2"],["I36","CARPA 2"],["I37","PLANTA GENERAL"],["I38","PLANTA"],["I39","PLANTA"]];
+const INSECT=[["I1","PLANTA GENERAL"],["I2","PLANTA GENERAL"],["I3","PLANTA GENERAL"],["I4","PLANTA GENERAL"],["I5","PLANTA GENERAL"],["I6","PLANTA GENERAL"],["I7","PLANTA GENERAL"],["I8","PLANTA GENERAL"],["I9","PLANTA GENERAL"],["I10","PLANTA GENERAL"],["I11","PLANTA GENERAL"],["I12","PLANTA GENERAL"],["I13","PLANTA GENERAL"],["I14","PLANTA GENERAL"],["I15","PLANTA GENERAL"],["I16","PLANTA GENERAL"],["I17","PLANTA GENERAL"],["I18","PLANTA GENERAL"],["I19","PLANTA GENERAL"],["I20 · ZAR 1","PLANTA GENERAL"],["I21","PLANTA GENERAL"],["I22","PLANTA GENERAL"],["I23","PLANTA GENERAL"],["I24","PLANTA GENERAL"],["I25","PLANTA GENERAL"],["I26","PLANTA GENERAL"],["I27","PLANTA GENERAL"],["I28","PLANTA GENERAL"],["I29","PLANTA GENERAL"],["I30","PLANTA GENERAL"],["I31","PLANTA GENERAL"],["I32","PLANTA GENERAL"],["I33","CARPA 1"],["I34","CARPA 1"],["I35","CARPA 2"],["I36","CARPA 2"],["I37","PLANTA GENERAL"],["I38","CARPA 3"],["I39","CARPA 3"]];
 const trampas=(l,p)=>l.map((r,i)=>({id:p+pad(i+1),zona:r[1],peligro:'',txt:r[0]}));
 const INSPS={
  fooddef:{nombre:'Check list Food Defense',icon:'🛡️',per:'Mensual',desc:'Accesos, agua, azúcar, isoglucosas y APQ. Si algo está No OK se avisa a las responsables de Calidad.',
@@ -1094,10 +1094,17 @@ const INSPS={
    ['BOCAS DESCARGA ISOGLUCOSAS','CONTAMINACIÓN ISOGLUCOSAS','Comprobación de bocas de descarga de isoglucosas cerradas con candado.'],
    ['APQ (Corrosivos)','USO PARA SABOTAJE','Comprobación de que el APQ está cerrado con candado.']
   ].map((r,i)=>({id:'fd'+pad(i+1),zona:r[0],peligro:r[1],txt:r[2]}))},
- plagasmar:{nombre:'Revisión roedores Marcilla',icon:'🐀',per:'Semanal',plaga:true,cap:true,chk:CHK_ROE,ayuda:'Pulsa <b>Correcto</b> si la lámina adhesiva está bien, el porta cebo limpio y sin roturas, no hay capturas y la zona está limpia. Si no, pulsa <b>Incidencia</b>.',desc:'Puntos de control de roedores de la planta de Marcilla (RI1–RI85): lámina adhesiva, porta cebo, capturas y limpieza de la zona.',items:trampas(TRAMP_MAR,'pm')},
- plagasrib:{nombre:'Revisión roedores Riberagua',icon:'🐀',per:'Semanal',plaga:true,cap:true,chk:CHK_ROE,ayuda:'Pulsa <b>Correcto</b> si la lámina adhesiva está bien, el porta cebo limpio y sin roturas, no hay capturas y la zona está limpia. Si no, pulsa <b>Incidencia</b>.',desc:'Puntos de control de roedores de Riberagua (RI1–RI19): lámina adhesiva, porta cebo, capturas y limpieza de la zona.',items:trampas(TRAMP_RIB,'pr')},
- insectocaptores:{nombre:'Revisión insectocaptores',icon:'🪰',per:'Mensual',plaga:true,cap:false,chk:CHK_INS,ayuda:'Pulsa <b>Correcto</b> si el insectocaptor tiene corriente, la lámina adhesiva está bien y el equipo está limpio. Si no, pulsa <b>Incidencia</b>.',desc:'Estado de los insectocaptores de la planta (I1–I39): corriente, lámina adhesiva y limpieza del equipo.',items:INSECT.map((r,i)=>({id:'in'+pad(i+1),zona:r[1],peligro:'',txt:r[0]}))}
+ plagasmar:{nombre:'Revisión roedores Marcilla',icon:'🐀',per:'Semanal',grupo:'Control de plagas · Marcilla',planos:true,plaga:true,cap:true,chk:CHK_ROE,ayuda:'Pulsa <b>Correcto</b> si la lámina adhesiva está bien, el porta cebo limpio y sin roturas, no hay capturas y la zona está limpia. Si no, pulsa <b>Incidencia</b>.',desc:'Puntos de control de roedores de la planta de Marcilla (RI1–RI85): lámina adhesiva, porta cebo, capturas y limpieza de la zona.',items:trampas(TRAMP_MAR,'pm')},
+ plagasrib:{nombre:'Revisión roedores Riberagua',icon:'🐀',per:'Semanal',grupo:'Control de plagas · Riberagua',plaga:true,cap:true,chk:CHK_ROE,ayuda:'Pulsa <b>Correcto</b> si la lámina adhesiva está bien, el porta cebo limpio y sin roturas, no hay capturas y la zona está limpia. Si no, pulsa <b>Incidencia</b>.',desc:'Puntos de control de roedores de Riberagua (RI1–RI19): lámina adhesiva, porta cebo, capturas y limpieza de la zona.',items:trampas(TRAMP_RIB,'pr')},
+ insectocaptores:{nombre:'Revisión insectocaptores Marcilla',icon:'🪰',per:'Mensual',grupo:'Control de plagas · Marcilla',planos:true,plaga:true,cap:false,chk:CHK_INS,ayuda:'Pulsa <b>Correcto</b> si el insectocaptor tiene corriente, la lámina adhesiva está bien y el equipo está limpio. Si no, pulsa <b>Incidencia</b>.',desc:'Estado de los insectocaptores de la planta (I1–I39): corriente, lámina adhesiva y limpieza del equipo.',items:INSECT.map((r,i)=>({id:'in'+pad(i+1),zona:r[1],peligro:'',txt:r[0]}))}
 };
+const INSP_ORD=['fooddef','plagasmar','insectocaptores','plagasrib'];
+const PLANOS=[['general','Planta general','planos/planta_general.jpg'],['carpa1','Carpa 1','planos/carpa1.jpg'],['carpa2','Carpa 2','planos/carpa2.jpg'],['carpa3','Carpa 3','planos/carpa3.jpg']];
+const planoKey=z=>{const m=/CARPA\s*(\d)/i.exec(z||'');return m?'carpa'+m[1]:'general'};
+function openPlano(key){
+  const l=PLANOS.slice().sort((a,b)=>(b[0]===key)-(a[0]===key));
+  openSheet('Planos · ubicación de los puntos de control','<p class="muted small">Rojo: roedores nocivo (R) · Verde: roedor multicaptura (RI) · Azul claro: insectocaptores adhesivos (I). Toca una imagen para abrirla a pantalla completa y ampliar.</p>'+l.map(p=>'<h4 style="margin:12px 0 4px">'+esc(p[1])+'</h4><a href="'+p[2]+'" target="_blank" rel="noopener"><img src="'+p[2]+'" alt="Plano '+esc(p[1])+'" style="width:100%;border:1px solid #ccd;border-radius:6px"></a>').join(''),{noSave:true})
+}
 const MESES_I=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/864e5+1)/7)};
 const inspSem=t=>INSPS[t].per==='Semanal';
@@ -1133,13 +1140,15 @@ function vInsp(){
   const t=S.inspTipo;
   if(!t||!INSPS[t]){
     h+='<p class="muted">Check lists periódicos del equipo de Calidad. Solo los ven Calidad y los administradores.</p>';
-    h+=Object.keys(INSPS).map(k=>{const d=INSPS[k],m0=inspCur(k),s=inspStat(k,m0);
+    let gp='';
+    h+=INSP_ORD.filter(k=>INSPS[k]).map(k=>{const d=INSPS[k],m0=inspCur(k),s=inspStat(k,m0);
+      let gh='';if((d.grupo||'')!==gp){gp=d.grupo||'';if(gp)gh='<h3 style="margin:18px 0 6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+esc(gp)+(d.planos?' <button class="b sm" data-act="inspPlano">🗺️ Ver planos</button>':'')+'</h3>'}
       const chip=s.firmada?'<span class="chip ok">✔ Firmada'+(s.no?' · '+s.no+' con incidencia':'')+'</span>':s.done?'<span class="chip pend">En curso · '+s.done+'/'+s.n+'</span>':'<span class="chip pend">Pendiente '+(inspSem(k)?'esta semana':'este mes')+'</span>';
-      return '<div class="pt '+(s.firmada?(s.no?'s-bad':'s-ok'):'s-pend')+'"><div class="pb"><div class="rev">'+d.icon+' '+esc(d.nombre)+'</div><div class="meta"><span class="chip">'+esc(d.per)+'</span><span>'+esc(inspPerTxt(k,m0))+'</span></div><div class="muted small">'+esc(d.desc)+'</div><div style="margin-top:6px">'+chip+' <button class="b pri sm" data-act="inspOpen" data-tipo="'+esc(k)+'">'+(s.firmada?'Ver':'Abrir')+'</button></div></div></div>'}).join('');
+      return gh+'<div class="pt '+(s.firmada?(s.no?'s-bad':'s-ok'):'s-pend')+'"><div class="pb"><div class="rev">'+d.icon+' '+esc(d.nombre)+'</div><div class="meta"><span class="chip">'+esc(d.per)+'</span><span>'+esc(inspPerTxt(k,m0))+'</span></div><div class="muted small">'+esc(d.desc)+'</div><div style="margin-top:6px">'+chip+' <button class="b pri sm" data-act="inspOpen" data-tipo="'+esc(k)+'">'+(s.firmada?'Ver':'Abrir')+'</button></div></div></div>'}).join('');
     return h
   }
   const def=INSPS[t],m=S.inspMes,s=inspStat(t,m),it=inspItems(s.r),ed=canAudit()&&!s.firmada,pl=!!def.plaga,sinAv=def.items.filter(i=>it[i.id]&&it[i.id].r==='NO OK'&&!it[i.id].av).length;
-  h+='<p><button class="lnk" data-act="inspBack">‹ Todas las inspecciones</button></p><h3>'+def.icon+' '+esc(def.nombre)+'</h3>';
+  h+='<p><button class="lnk" data-act="inspBack">‹ Todas las inspecciones</button></p><h3>'+def.icon+' '+esc(def.nombre)+(def.planos?' <button class="b sm" data-act="inspPlano">🗺️ Ver planos</button>':'')+'</h3>';
   h+='<label>'+(inspSem(t)?'Semana':'Mes')+' de la inspección</label><select data-set="inspMes">'+inspPeriodos(t).map(x=>{const st=inspStat(t,x);return '<option value="'+x+'" '+(x===m?'selected':'')+'>'+esc(inspPerTxt(t,x))+' · '+(st.firmada?'✔ firmada'+(st.no?' ('+st.no+' incid.)':''):st.done?'en curso '+st.done+'/'+st.n:'pendiente')+'</option>'}).join('')+'</select>';
   h+='<div class="muted small" style="margin:8px 0">'+s.done+' de '+s.n+' puntos revisados'+(s.no?' · <b style="color:#c0392b">'+s.no+(pl?' con incidencia':' No OK')+'</b>':'')+'</div>';
   if(pl&&ed)h+='<div class="muted small" style="margin-bottom:6px">'+(def.ayuda||'')+' Con «Todo correcto» de cada zona marcas de una vez los puntos que no tengan nada.</div>';
@@ -1147,7 +1156,7 @@ function vInsp(){
   let zl='',pl2='';
   const zonaPend=z=>def.items.filter(i=>i.zona===z&&!it[i.id]).length;
   def.items.forEach(i=>{
-    if(i.zona!==zl){const np=zonaPend(i.zona);h+='<h4 style="margin:16px 0 2px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+esc(i.zona)+(pl&&ed&&np?' <button class="b ok sm" data-act="inspZona" data-z="'+esc(i.zona)+'">✔ Todo correcto ('+np+')</button>':'')+'</h4>';zl=i.zona;pl2=''}
+    if(i.zona!==zl){const np=zonaPend(i.zona);h+='<h4 style="margin:16px 0 2px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+esc(i.zona)+(def.planos?' <button class="b sm" data-act="inspPlano" data-z="'+esc(i.zona)+'">🗺️ Plano</button>':'')+(pl&&ed&&np?' <button class="b ok sm" data-act="inspZona" data-z="'+esc(i.zona)+'">✔ Todo correcto ('+np+')</button>':'')+'</h4>';zl=i.zona;pl2=''}
     if(i.peligro&&i.peligro!==pl2){h+='<div class="muted small" style="margin:6px 0 2px;text-transform:uppercase">Peligro: '+esc(i.peligro)+'</div>';pl2=i.peligro}
     const r=it[i.id];let cls='s-pend',res;
     if(!r)res=ed?'<div class="btns"><button class="b ok" data-act="inspOK" data-it="'+i.id+'">'+(pl?'Correcto':'OK')+'</button><button class="b bad" data-act="inspNO" data-it="'+i.id+'">'+(pl?'Incidencia':'NO OK')+'</button><button class="b" data-act="inspNA" data-it="'+i.id+'" title="'+(pl?'Punto retirado o inaccesible':'No aplica este mes')+'">N/A</button></div>':'<span class="chip pend">Sin revisar</span>';
@@ -1248,6 +1257,7 @@ document.addEventListener('click',async e=>{
     const tp=S.inspTipo,mm=S.inspMes,def=INSPS[tp||d.tipo],it=def&&def.items.find(i=>i.id===d.it);
     if(a==='inspOpen'){S.inspTipo=d.tipo;S.inspMes=inspCur(d.tipo);render();window.scrollTo(0,0);return}
     if(a==='inspBack'){S.inspTipo=null;clearHash();render();return}
+    if(a==='inspPlano'){openPlano(d.z?planoKey(d.z):'general');return}
     if(!def)return;
     if(a==='inspOK'&&it){t.disabled=true;try{await inspSetItem(tp,mm,it.id,inspMark('OK'))}catch(x){toast(errMsg(x));t.disabled=false}return}
     if(a==='inspNO'&&it){openInspNo(tp,mm,it,false);return}
