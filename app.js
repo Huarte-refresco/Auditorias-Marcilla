@@ -115,7 +115,7 @@ const SCHEMA={
  insp:{table:'inspecciones',f:{tipo:['tipo'],periodo:['periodo'],fecha:['fecha','d'],por:['por_nombre'],porId:['por_email'],items:['items','o'],estado:['estado'],firma:['firma'],noOk:['no_ok'],aviso:['aviso_enviado','b'],obs:['observaciones']}},
  puntos:{table:'puntos',f:{linea:['linea'],equipo:['equipo'],rev:['revisar'],mat:['material'],cant:['cantidad'],per:['periodicidad'],activo:['activo','b'],fotos:['fotos','j'],nota:['nota']}},
  revisiones:{table:'revisiones',f:{pid:['punto_id'],linea:['linea'],equipo:['equipo'],per:['periodicidad'],inicio:['inicio','d'],limite:['limite','d'],resultado:['resultado'],fecha:['fecha_hora'],por:['por_nombre'],porId:['por_email'],parteId:['parte_id'],obs:['observacion']}},
- partes:{table:'incidencias',f:{origen:['origen'],fecha:['fecha','d'],linea:['linea'],zona:['zona'],elemento:['elemento'],accion:['accion'],pid:['punto_id'],rid:['revision_id'],dpto:['departamento'],resp:['responsable_email'],creadoPor:['creado_por'],fotoIni:['foto_ini'],fotoFin:['foto_fin'],fechaPrevista:['fecha_prevista','d'],estado:['estado'],avisoEnviado:['aviso_enviado','b'],ncm:['ncm'],tipo:['tipo_nc'],seccionDeteccion:['seccion_deteccion'],resumen:['resumen'],causas:['causas'],accionRealizada:['accion_realizada'],operario:['operario'],limpiezaZona:['limpieza_zona','b'],sinMateriales:['sin_materiales','b'],comentarios:['comentarios'],fechaReal:['fecha_real','d'],aptoPor:['apto_por'],aptoFecha:['apto_fecha','d'],aptoComentario:['apto_comentario']}}
+ partes:{table:'incidencias',f:{origen:['origen'],fecha:['fecha','d'],linea:['linea'],zona:['zona'],elemento:['elemento'],accion:['accion'],pid:['punto_id'],rid:['revision_id'],dpto:['departamento'],resp:['responsable_email'],creadoPor:['creado_por'],fotoIni:['foto_ini'],fotoFin:['foto_fin'],unid:['unidades','o','opt'],fechaPrevista:['fecha_prevista','d'],estado:['estado'],avisoEnviado:['aviso_enviado','b'],ncm:['ncm'],tipo:['tipo_nc'],seccionDeteccion:['seccion_deteccion'],resumen:['resumen'],causas:['causas'],accionRealizada:['accion_realizada'],operario:['operario'],limpiezaZona:['limpieza_zona','b'],sinMateriales:['sin_materiales','b'],comentarios:['comentarios'],fechaReal:['fecha_real','d'],aptoPor:['apto_por'],aptoFecha:['apto_fecha','d'],aptoComentario:['apto_comentario']}}
 };
 function toRow(coll,doc,full,id){
   const sc=SCHEMA[coll];
@@ -124,6 +124,7 @@ function toRow(coll,doc,full,id){
   Object.keys(sc.f).forEach(k=>{
     const col=sc.f[k][0],t=sc.f[k][1]||'t';
     if(!(k in doc)&&!full)return;
+    if(sc.f[k][2]==='opt'&&(doc[k]===undefined||doc[k]===null))return;
     let v=doc[k];
     if(v===undefined||v===null||v==='')v=(t==='b'?false:(t==='a'||t==='j')?[]:t==='o'?{}:null);
     else if(t==='b')v=!!v;
@@ -556,7 +557,7 @@ function parteCard(x){
   }else if(hk){
     h+='<h4>'+esc(x.zona)+' — NCm/NCM '+esc(x.ncm||x.elemento)+(x.tipo?' · '+esc(x.tipo):'')+'</h4><p><b>Resumen:</b> '+esc(x.resumen)+'</p><p><b>Análisis de causas:</b> '+esc(x.causas)+'</p><p><b>Acciones correctivas/preventivas:</b> '+esc(x.accion)+'</p>';
   }else{
-    h+='<h4>'+esc(x.zona)+' — '+esc(x.elemento)+'</h4><p>'+esc(x.accion)+'</p>';
+    h+='<h4>'+esc(x.zona)+' — '+esc(x.elemento)+'</h4><p>'+esc(x.accion)+'</p>'+unidInfo(x);
   }
   h+='<div class="meta"><span>Abierto: '+fmtD(x.fecha)+'</span><span>Resuelve: '+esc(dp||'(sin asignar)')+(pr?' · '+esc(pr.nombre):'')+'</span><span>Prevista: '+fmtD(x.fechaPrevista)+(ov?' <span class="chip bad">fuera de plazo</span>':'')+'</span></div>';
   h+='<div class="thumbs">'+fotoFigs(x.fotoIni,'Detección')+fotoFigs(x.fotoFin,'Resuelto')+'</div>';
@@ -827,7 +828,7 @@ function mailNuevoParte(x){
   const d=destParte(x),hk=origenOf(x)==='Housekeeping';
   const cuerpo=origenOf(x)==='Inspecciones'?('Calidad ha detectado una incidencia en una inspección que debe resolver '+deptOf(x)+':\n\nNº: '+x.id+'\nZona: '+x.zona+'\nPunto / comprobación: '+x.elemento+(x.resumen?'\nEncontrado: '+x.resumen:'')+'\nAcción a realizar: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista)):hk
    ?'Calidad ha abierto una no conformidad de Housekeeping que debe resolver '+deptOf(x)+':\n\nNº: '+x.id+'\nNCm/NCM: '+(x.ncm||x.elemento)+(x.tipo?'\nTipo: '+x.tipo:'')+'\nSección de detección: '+x.zona+'\nResumen: '+x.resumen+'\nAnálisis de causas: '+x.causas+'\nAcciones correctivas/preventivas: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista)
-   :'Calidad ha detectado una no conformidad en la revisión de vidrios y acrílicos que debe resolver '+deptOf(x)+':\n\nParte: '+x.id+'\nZona: '+x.zona+'\nElemento: '+x.elemento+'\nAcción a realizar: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista);
+   :'Calidad ha detectado una no conformidad en la revisión de vidrios y acrílicos que debe resolver '+deptOf(x)+':\n\nParte: '+x.id+'\nZona: '+x.zona+'\nElemento: '+x.elemento+(x.unid&&x.unid.total>1?'\nUnidades afectadas: '+x.unid.mal.join(', ')+' de '+x.unid.total:'')+'\nAcción a realizar: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista);
   return{srv:{tipo:'nueva',id:x.id},to:d.para,cc:d.cc,subject:'['+origenOf(x)+'] Nueva incidencia '+x.id+' · '+x.zona,body:'Hola,\n\n'+cuerpo+'\n\nPor favor, entra en la app de Auditorías de planta, realiza la acción y márcala como "Hecho" con una foto.'+linkTxt(x.id)+'\n\nGracias,\n'+miNombre(),
     onSent:()=>S.db.doc('partes/'+x.id).update({avisoEnviado:true}).catch(()=>{})}
 }
@@ -924,15 +925,25 @@ function openPosteriori(pt,st){
     return{after:()=>toast('Revisión registrada a posteriori')}
   }})
 }
+
+/* ---- Vidrios: unidades afectadas / solucionadas ---- */
+const cantN=pt=>{const m=String(pt.cant||'').match(/\d+/);const n=m?parseInt(m[0],10):0;return n>0&&n<=30?n:0};
+const unidChecks=(n,cls,list)=>Array.from({length:list?list.length:n},(_,i)=>list?list[i]:i+1).map(i=>'<label style="display:inline-flex;gap:4px;align-items:center;margin:2px 12px 2px 0;font-weight:400"><input type="checkbox" class="'+cls+'" value="'+i+'"> Unidad '+i+'</label>').join('');
+const unidPend=x=>{const u=x.unid;if(!u||!(u.total>1))return [];return (u.mal||[]).filter(i=>!(u.res||[]).includes(i))};
+const unidInfo=x=>{const u=x.unid;if(!u||!(u.total>1))return '';const res=u.res||[],pend=unidPend(x);
+  return '<p><b>Unidades afectadas:</b> '+(u.mal||[]).join(', ')+' de '+u.total+(res.length?' · <span class="chip ok">solucionadas: '+res.join(', ')+'</span>':'')+(res.length&&pend.length?' · <span class="chip warn">PARCIAL · pendientes: '+pend.join(', ')+'</span>':'')+'</p>'};
 function openNoOk(pt,st){
   const prev=iso(addDays(new Date(),Number(S.config.plazoDias)||14));
-  openSheet('NO OK · crear parte (ACP)','<div class="kv"><b>'+esc(pt.linea+' · '+pt.equipo)+'</b><br>'+esc(pt.rev)+'</div><label>Elemento *</label><input id="f_elem" value="'+esc(pt.equipo)+'"><label>Acción a realizar *</label><textarea id="f_accion" rows="3" placeholder="Ej.: sustituir metacrilato roto de la puerta"></textarea><label>Departamento que lo resuelve</label><select id="f_dpto"><option>'+esc(VID_DPTO())+'</option></select><p class="muted small">Los vidrios los repara siempre Mantenimiento.</p><label>Responsable concreto (opcional)</label><select id="f_resp"><option value="">—</option>'+S.personas.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nombre)+'</option>').join('')+'</select><label>Fecha prevista *</label><input type="date" id="f_prev" value="'+prev+'">'+photoField('f_foto','Foto de la no conformidad',fotoReq('v',pt.id)),{label:'Crear parte',cls:'bad',wire:()=>wirePhoto('f_foto'),onSave:async()=>{
+  openSheet('NO OK · crear parte (ACP)','<div class="kv"><b>'+esc(pt.linea+' · '+pt.equipo)+'</b><br>'+esc(pt.rev)+'</div><label>Elemento *</label><input id="f_elem" value="'+esc(pt.equipo)+'"><label>Cantidad de vidrios en esta zona'+(cantN(pt)?'':' (no consta en la tabla: indícala)')+'</label><input type="number" id="u_tot" min="1" max="30" value="'+(cantN(pt)||1)+'"><div id="u_box"></div><label>Acción a realizar *</label><textarea id="f_accion" rows="3" placeholder="Ej.: sustituir metacrilato roto de la puerta"></textarea><label>Departamento que lo resuelve</label><select id="f_dpto"><option>'+esc(VID_DPTO())+'</option></select><p class="muted small">Los vidrios los repara siempre Mantenimiento.</p><label>Responsable concreto (opcional)</label><select id="f_resp"><option value="">—</option>'+S.personas.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nombre)+'</option>').join('')+'</select><label>Fecha prevista *</label><input type="date" id="f_prev" value="'+prev+'">'+photoField('f_foto','Foto de la no conformidad',fotoReq('v',pt.id)),{label:'Crear parte',cls:'bad',wire:()=>{wirePhoto('f_foto');const tot=$('#u_tot'),box=$('#u_box');const rr=()=>{const n=Math.max(1,Math.min(30,parseInt(tot.value,10)||1));box.innerHTML=n>1?'<label>¿Cuáles están mal? *</label>'+unidChecks(n,'u_c'):''};tot.oninput=rr;rr()},onSave:async()=>{
     const accion=val('f_accion').trim(),elem=val('f_elem').trim(),dpto=val('f_dpto'),resp=val('f_resp'),pv=val('f_prev'),ph=photos.f_foto,p=me();
     if(!accion||!elem||!dpto||!pv||(!ph&&fotoReq('v',pt.id))){toast('Rellena todos los campos y añade la foto');return false}
+    const totU=Math.max(1,Math.min(30,parseInt(val('u_tot'),10)||1)),malU=Array.from(document.querySelectorAll('.u_c:checked')).map(e=>+e.value);
+    if(totU>1&&!malU.length){toast('Marca qué unidades están mal');return false}
     const fid=uid(),id='V'+todayISO().slice(2).replace(/-/g,'')+'-'+Math.random().toString(36).slice(2,5).toUpperCase();
     const fids=await savePhotosInc(photos.f_foto_list,ph);
     const parte={origen:'Vidrios',fecha:todayISO(),linea:pt.linea,zona:pt.linea+' · '+pt.equipo,elemento:elem,accion:accion,pid:pt.id,rid:st.id,dpto:dpto,resp:resp||'',creadoPor:actorName(),fotoIni:fids,fechaPrevista:pv,estado:'Abierto',avisoEnviado:false};
-    await S.db.doc('partes/'+id).set(parte);
+    if(totU>1)parte.unid={total:totU,mal:malU,res:[]};
+    try{await S.db.doc('partes/'+id).set(parte)}catch(e){if(parte.unid){const u=parte.unid;delete parte.unid;parte.accion+=' · Unidades afectadas: '+u.mal.join(', ')+' de '+u.total;await S.db.doc('partes/'+id).set(parte);toast('Aviso: falta ejecutar ajuste_unidades_vidrios.sql en Supabase; el parte se ha creado sin el control de unidades')}else throw e}
     await S.db.doc('revisiones/'+st.id).set({pid:pt.id,linea:pt.linea,equipo:pt.equipo,per:pt.per,inicio:st.per.inicio,limite:st.per.limite,resultado:'NO OK',fecha:nowISO(),por:actorName(),porId:p?p.id:'',parteId:id,obs:accion});
     return{after:()=>{toast('Parte '+id+' creado');notify(mailNuevoParte(Object.assign({id:id},parte)))}}
   }})
@@ -941,7 +952,7 @@ function openHecho(x){
   const p=me(),ins=origenOf(x)==='Inspecciones',hk=origenOf(x)==='Housekeeping'||ins;
   const body=hk
    ?'<div class="kv"><b>'+esc(x.zona+' — '+(ins?x.elemento:'NCm/NCM '+(x.ncm||x.elemento)))+'</b><br>'+esc(x.accion)+'</div><label>Acción realizada</label><textarea id="f_real" rows="2"></textarea><label>Comentarios</label><input id="f_com">'+photoField('f_foto','Foto de evidencia',fotoReq('hkHecho'))
-   :'<div class="kv"><b>'+esc(x.zona+' — '+x.elemento)+'</b><br>'+esc(x.accion)+'</div><label>Acción realizada *</label><textarea id="f_real" rows="3"></textarea><label>Operario *</label><input id="f_oper" value="'+esc(actorName())+'"><label>Limpieza de zona *</label><select id="f_limp"><option value="">—</option><option value="1">Sí</option><option value="0">No</option></select><label>Ausencia de materiales / herramientas *</label><select id="f_mat"><option value="">—</option><option value="1">Sí, no queda nada</option><option value="0">No</option></select><label>Comentarios</label><input id="f_com">'+photoField('f_foto','Foto del trabajo terminado',fotoReq('v',x.pid));
+   :'<div class="kv"><b>'+esc(x.zona+' — '+x.elemento)+'</b><br>'+esc(x.accion)+'</div><label>Acción realizada *</label><textarea id="f_real" rows="3"></textarea>'+(unidPend(x).length?'<label>¿Qué unidades has solucionado? *</label>'+unidChecks(0,'u_h',unidPend(x))+'<p class="muted small">Si no las solucionas todas, la incidencia seguirá abierta con las que falten.</p>':'')+'<label>Operario *</label><input id="f_oper" value="'+esc(actorName())+'"><label>Limpieza de zona *</label><select id="f_limp"><option value="">—</option><option value="1">Sí</option><option value="0">No</option></select><label>Ausencia de materiales / herramientas *</label><select id="f_mat"><option value="">—</option><option value="1">Sí, no queda nada</option><option value="0">No</option></select><label>Comentarios</label><input id="f_com">'+photoField('f_foto','Foto del trabajo terminado',fotoReq('v',x.pid));
   openSheet('Incidencia '+x.id+' · Hecho',body,{label:'Marcar como hecho',wire:()=>wirePhoto('f_foto'),onSave:async()=>{
     const real=val('f_real').trim(),ph=photos.f_foto;
     let upd;
@@ -955,7 +966,19 @@ function openHecho(x){
     }
     const cierraYa=hk&&!ins&&!S.config.validarHK;
     const fids=await savePhotosInc(photos.f_foto_list,ph);
-    Object.assign(upd,{estado:cierraYa?'Cerrado':'Realizado',fechaReal:todayISO(),fotoFin:fids,aptoComentario:''});
+    const pend0=unidPend(x);let fotoFinal=fids;
+    if(!hk&&pend0.length){
+      const sel=Array.from(document.querySelectorAll('.u_h:checked')).map(e=>+e.value);
+      if(!sel.length){toast('Marca qué unidades has solucionado');return false}
+      const res=Array.from(new Set((x.unid.res||[]).concat(sel))).sort((a,b)=>a-b),pend=pend0.filter(i=>!sel.includes(i));
+      upd.unid=Object.assign({},x.unid,{res:res});fotoFinal=[x.fotoFin,fids].filter(Boolean).join(',');
+      if(pend.length){
+        const log=(x.comentarios?x.comentarios+'\n':'')+fmtD(todayISO())+': solucionadas las unidades '+sel.join(', ')+' ('+real+')';
+        await S.db.doc('partes/'+x.id).update({unid:upd.unid,fotoFin:fotoFinal,comentarios:log,aptoComentario:''});
+        return{after:()=>toast('Quedan pendientes las unidades '+pend.join(', ')+': la incidencia sigue abierta')}
+      }
+    }
+    Object.assign(upd,{estado:cierraYa?'Cerrado':'Realizado',fechaReal:todayISO(),fotoFin:fotoFinal,aptoComentario:''});
     await S.db.doc('partes/'+x.id).update(upd);
     return{after:()=>{toast(cierraYa?'Incidencia cerrada ✔':'Marcada como hecha');if(!cierraYa)notify(mailRealizado(Object.assign({},x,upd)))}}
   }})
