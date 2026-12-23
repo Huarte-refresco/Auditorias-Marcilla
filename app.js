@@ -828,7 +828,7 @@ function mailNuevoParte(x){
   const d=destParte(x),hk=origenOf(x)==='Housekeeping';
   const cuerpo=origenOf(x)==='Inspecciones'?('Calidad ha detectado una incidencia en una inspección que debe resolver '+deptOf(x)+':\n\nNº: '+x.id+'\nZona: '+x.zona+'\nPunto / comprobación: '+x.elemento+(x.resumen?'\nEncontrado: '+x.resumen:'')+'\nAcción a realizar: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista)):hk
    ?'Calidad ha abierto una no conformidad de Housekeeping que debe resolver '+deptOf(x)+':\n\nNº: '+x.id+'\nNCm/NCM: '+(x.ncm||x.elemento)+(x.tipo?'\nTipo: '+x.tipo:'')+'\nSección de detección: '+x.zona+'\nResumen: '+x.resumen+'\nAnálisis de causas: '+x.causas+'\nAcciones correctivas/preventivas: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista)
-   :'Calidad ha detectado una no conformidad en la revisión de vidrios y acrílicos que debe resolver '+deptOf(x)+':\n\nParte: '+x.id+'\nZona: '+x.zona+'\nElemento: '+x.elemento+(x.unid&&x.unid.total>1?'\nUnidades afectadas: '+x.unid.mal.join(', ')+' de '+x.unid.total:'')+'\nAcción a realizar: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista);
+   :'Calidad ha detectado una no conformidad en la revisión de vidrios y acrílicos que debe resolver '+deptOf(x)+':\n\nParte: '+x.id+'\nZona: '+x.zona+'\nElemento: '+x.elemento+(x.unid&&x.unid.total>1?'\nQué está mal: '+x.unid.mal.map(unidLab).join(' · '):'')+'\nAcción a realizar: '+x.accion+'\nFecha prevista: '+fmtD(x.fechaPrevista);
   return{srv:{tipo:'nueva',id:x.id},to:d.para,cc:d.cc,subject:'['+origenOf(x)+'] Nueva incidencia '+x.id+' · '+x.zona,body:'Hola,\n\n'+cuerpo+'\n\nPor favor, entra en la app de Auditorías de planta, realiza la acción y márcala como "Hecho" con una foto.'+linkTxt(x.id)+'\n\nGracias,\n'+miNombre(),
     onSent:()=>S.db.doc('partes/'+x.id).update({avisoEnviado:true}).catch(()=>{})}
 }
@@ -928,22 +928,24 @@ function openPosteriori(pt,st){
 
 /* ---- Vidrios: unidades afectadas / solucionadas ---- */
 const cantN=pt=>{const m=String(pt.cant||'').match(/\d+/);const n=m?parseInt(m[0],10):0;return n>0&&n<=30?n:0};
-const unidChecks=(n,cls,list)=>Array.from({length:list?list.length:n},(_,i)=>list?list[i]:i+1).map(i=>'<label style="display:inline-flex;gap:4px;align-items:center;margin:2px 12px 2px 0;font-weight:400"><input type="checkbox" class="'+cls+'" value="'+i+'"> Unidad '+i+'</label>').join('');
+const unidLab=i=>typeof i==='number'?'Unidad '+i:String(i);
+const unidChecks=(n,cls,list)=>Array.from({length:list?list.length:n},(_,i)=>list?list[i]:i+1).map(i=>'<label style="display:flex;gap:6px;align-items:flex-start;margin:4px 0;font-weight:400"><input type="checkbox" class="'+cls+'" value="'+esc(String(i))+'"> '+esc(unidLab(i))+'</label>').join('');
+const unidLines=t=>String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).slice(0,30);
 const unidPend=x=>{const u=x.unid;if(!u||!(u.total>1))return [];return (u.mal||[]).filter(i=>!(u.res||[]).includes(i))};
 const unidInfo=x=>{const u=x.unid;if(!u||!(u.total>1))return '';const res=u.res||[],pend=unidPend(x);
-  return '<p><b>Unidades afectadas:</b> '+(u.mal||[]).join(', ')+' de '+u.total+(res.length?' · <span class="chip ok">solucionadas: '+res.join(', ')+'</span>':'')+(res.length&&pend.length?' · <span class="chip warn">PARCIAL · pendientes: '+pend.join(', ')+'</span>':'')+'</p>'};
+  const L=a=>a.map(unidLab).join(' · ');
+  return '<p><b>Qué está mal:</b> '+esc(L(u.mal||[]))+(res.length?'<br><span class="chip ok">solucionado: '+esc(L(res))+'</span>':'')+(res.length&&pend.length?'<br><span class="chip warn">PARCIAL · pendiente: '+esc(L(pend))+'</span>':'')+'</p>'};
 function openNoOk(pt,st){
   const prev=iso(addDays(new Date(),Number(S.config.plazoDias)||14));
-  openSheet('NO OK · crear parte (ACP)','<div class="kv"><b>'+esc(pt.linea+' · '+pt.equipo)+'</b><br>'+esc(pt.rev)+'</div><label>Elemento *</label><input id="f_elem" value="'+esc(pt.equipo)+'"><label>Cantidad de vidrios en esta zona'+(cantN(pt)?'':' (no consta en la tabla: indícala)')+'</label><input type="number" id="u_tot" min="1" max="30" value="'+(cantN(pt)||1)+'"><div id="u_box"></div><label>Acción a realizar *</label><textarea id="f_accion" rows="3" placeholder="Ej.: sustituir metacrilato roto de la puerta"></textarea><label>Departamento que lo resuelve</label><select id="f_dpto"><option>'+esc(VID_DPTO())+'</option></select><p class="muted small">Los vidrios los repara siempre Mantenimiento.</p><label>Responsable concreto (opcional)</label><select id="f_resp"><option value="">—</option>'+S.personas.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nombre)+'</option>').join('')+'</select><label>Fecha prevista *</label><input type="date" id="f_prev" value="'+prev+'">'+photoField('f_foto','Foto de la no conformidad',fotoReq('v',pt.id)),{label:'Crear parte',cls:'bad',wire:()=>{wirePhoto('f_foto');const tot=$('#u_tot'),box=$('#u_box');const rr=()=>{const n=Math.max(1,Math.min(30,parseInt(tot.value,10)||1));box.innerHTML=n>1?'<label>¿Cuáles están mal? *</label>'+unidChecks(n,'u_c'):''};tot.oninput=rr;rr()},onSave:async()=>{
+  openSheet('NO OK · crear parte (ACP)','<div class="kv"><b>'+esc(pt.linea+' · '+pt.equipo)+'</b><br>'+esc(pt.rev)+'</div><label>Elemento *</label><input id="f_elem" value="'+esc(pt.equipo)+'"><label>¿Qué está mal?'+(cantN(pt)>1?' (en esta zona hay '+cantN(pt)+' vidrios)':'')+'</label><textarea id="u_txt" rows="3" placeholder="Si hay más de una cosa, escribe cada una en una línea. Ej.:&#10;Vidrio 2 roto&#10;Puerta izquierda con grieta"></textarea><p class="muted small" style="margin-top:2px">Si escribes varias líneas, al cerrar la incidencia se marcará cuáles se han solucionado; si faltan, quedará abierta.</p><label>Acción a realizar *</label><textarea id="f_accion" rows="3" placeholder="Ej.: sustituir metacrilato roto de la puerta"></textarea><label>Departamento que lo resuelve</label><select id="f_dpto"><option>'+esc(VID_DPTO())+'</option></select><p class="muted small">Los vidrios los repara siempre Mantenimiento.</p><label>Responsable concreto (opcional)</label><select id="f_resp"><option value="">—</option>'+S.personas.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nombre)+'</option>').join('')+'</select><label>Fecha prevista *</label><input type="date" id="f_prev" value="'+prev+'">'+photoField('f_foto','Foto de la no conformidad',fotoReq('v',pt.id)),{label:'Crear parte',cls:'bad',wire:()=>{wirePhoto('f_foto')},onSave:async()=>{
     const accion=val('f_accion').trim(),elem=val('f_elem').trim(),dpto=val('f_dpto'),resp=val('f_resp'),pv=val('f_prev'),ph=photos.f_foto,p=me();
     if(!accion||!elem||!dpto||!pv||(!ph&&fotoReq('v',pt.id))){toast('Rellena todos los campos y añade la foto');return false}
-    const totU=Math.max(1,Math.min(30,parseInt(val('u_tot'),10)||1)),malU=Array.from(document.querySelectorAll('.u_c:checked')).map(e=>+e.value);
-    if(totU>1&&!malU.length){toast('Marca qué unidades están mal');return false}
+    const malU=unidLines(val('u_txt')),totU=malU.length;
     const fid=uid(),id='V'+todayISO().slice(2).replace(/-/g,'')+'-'+Math.random().toString(36).slice(2,5).toUpperCase();
     const fids=await savePhotosInc(photos.f_foto_list,ph);
     const parte={origen:'Vidrios',fecha:todayISO(),linea:pt.linea,zona:pt.linea+' · '+pt.equipo,elemento:elem,accion:accion,pid:pt.id,rid:st.id,dpto:dpto,resp:resp||'',creadoPor:actorName(),fotoIni:fids,fechaPrevista:pv,estado:'Abierto',avisoEnviado:false};
-    if(totU>1)parte.unid={total:totU,mal:malU,res:[]};
-    try{await S.db.doc('partes/'+id).set(parte)}catch(e){if(parte.unid){const u=parte.unid;delete parte.unid;parte.accion+=' · Unidades afectadas: '+u.mal.join(', ')+' de '+u.total;await S.db.doc('partes/'+id).set(parte);toast('Aviso: falta ejecutar ajuste_unidades_vidrios.sql en Supabase; el parte se ha creado sin el control de unidades')}else throw e}
+    if(totU>1)parte.unid={total:totU,mal:malU,res:[]};else if(totU===1)parte.accion+=' · Qué está mal: '+malU[0];
+    try{await S.db.doc('partes/'+id).set(parte)}catch(e){if(parte.unid){const u=parte.unid;delete parte.unid;parte.accion+=' · Qué está mal: '+u.mal.join(' · ');await S.db.doc('partes/'+id).set(parte);toast('Aviso: falta ejecutar ajuste_unidades_vidrios.sql en Supabase; el parte se ha creado sin el control de unidades')}else throw e}
     await S.db.doc('revisiones/'+st.id).set({pid:pt.id,linea:pt.linea,equipo:pt.equipo,per:pt.per,inicio:st.per.inicio,limite:st.per.limite,resultado:'NO OK',fecha:nowISO(),por:actorName(),porId:p?p.id:'',parteId:id,obs:accion});
     return{after:()=>{toast('Parte '+id+' creado');notify(mailNuevoParte(Object.assign({id:id},parte)))}}
   }})
@@ -952,7 +954,7 @@ function openHecho(x){
   const p=me(),ins=origenOf(x)==='Inspecciones',hk=origenOf(x)==='Housekeeping'||ins;
   const body=hk
    ?'<div class="kv"><b>'+esc(x.zona+' — '+(ins?x.elemento:'NCm/NCM '+(x.ncm||x.elemento)))+'</b><br>'+esc(x.accion)+'</div><label>Acción realizada</label><textarea id="f_real" rows="2"></textarea><label>Comentarios</label><input id="f_com">'+photoField('f_foto','Foto de evidencia',fotoReq('hkHecho'))
-   :'<div class="kv"><b>'+esc(x.zona+' — '+x.elemento)+'</b><br>'+esc(x.accion)+'</div><label>Acción realizada *</label><textarea id="f_real" rows="3"></textarea>'+(unidPend(x).length?'<label>¿Qué unidades has solucionado? *</label>'+unidChecks(0,'u_h',unidPend(x))+'<p class="muted small">Si no las solucionas todas, la incidencia seguirá abierta con las que falten.</p>':'')+'<label>Operario *</label><input id="f_oper" value="'+esc(actorName())+'"><label>Limpieza de zona *</label><select id="f_limp"><option value="">—</option><option value="1">Sí</option><option value="0">No</option></select><label>Ausencia de materiales / herramientas *</label><select id="f_mat"><option value="">—</option><option value="1">Sí, no queda nada</option><option value="0">No</option></select><label>Comentarios</label><input id="f_com">'+photoField('f_foto','Foto del trabajo terminado',fotoReq('v',x.pid));
+   :'<div class="kv"><b>'+esc(x.zona+' — '+x.elemento)+'</b><br>'+esc(x.accion)+'</div><label>Acción realizada *</label><textarea id="f_real" rows="3"></textarea>'+(unidPend(x).length?'<label>¿Qué has solucionado? *</label>'+unidChecks(0,'u_h',unidPend(x))+'<p class="muted small">Si no las solucionas todas, la incidencia seguirá abierta con las que falten.</p>':'')+'<label>Operario *</label><input id="f_oper" value="'+esc(actorName())+'"><label>Limpieza de zona *</label><select id="f_limp"><option value="">—</option><option value="1">Sí</option><option value="0">No</option></select><label>Ausencia de materiales / herramientas *</label><select id="f_mat"><option value="">—</option><option value="1">Sí, no queda nada</option><option value="0">No</option></select><label>Comentarios</label><input id="f_com">'+photoField('f_foto','Foto del trabajo terminado',fotoReq('v',x.pid));
   openSheet('Incidencia '+x.id+' · Hecho',body,{label:'Marcar como hecho',wire:()=>wirePhoto('f_foto'),onSave:async()=>{
     const real=val('f_real').trim(),ph=photos.f_foto;
     let upd;
@@ -968,14 +970,14 @@ function openHecho(x){
     const fids=await savePhotosInc(photos.f_foto_list,ph);
     const pend0=unidPend(x);let fotoFinal=fids;
     if(!hk&&pend0.length){
-      const sel=Array.from(document.querySelectorAll('.u_h:checked')).map(e=>+e.value);
-      if(!sel.length){toast('Marca qué unidades has solucionado');return false}
-      const res=Array.from(new Set((x.unid.res||[]).concat(sel))).sort((a,b)=>a-b),pend=pend0.filter(i=>!sel.includes(i));
+      const chk=Array.from(document.querySelectorAll('.u_h:checked')).map(e=>e.value),sel=pend0.filter(i=>chk.includes(String(i)));
+      if(!sel.length){toast('Marca qué has solucionado');return false}
+      const res=Array.from(new Set((x.unid.res||[]).concat(sel))),pend=pend0.filter(i=>!sel.includes(i));
       upd.unid=Object.assign({},x.unid,{res:res});fotoFinal=[x.fotoFin,fids].filter(Boolean).join(',');
       if(pend.length){
-        const log=(x.comentarios?x.comentarios+'\n':'')+fmtD(todayISO())+': solucionadas las unidades '+sel.join(', ')+' ('+real+')';
+        const log=(x.comentarios?x.comentarios+'\n':'')+fmtD(todayISO())+': solucionado: '+sel.map(unidLab).join(' · ')+' ('+real+')';
         await S.db.doc('partes/'+x.id).update({unid:upd.unid,fotoFin:fotoFinal,comentarios:log,aptoComentario:''});
-        return{after:()=>toast('Quedan pendientes las unidades '+pend.join(', ')+': la incidencia sigue abierta')}
+        return{after:()=>toast('Quedan pendientes: '+pend.map(unidLab).join(' · ')+'. La incidencia sigue abierta')}
       }
     }
     Object.assign(upd,{estado:cierraYa?'Cerrado':'Realizado',fechaReal:todayISO(),fotoFin:fotoFinal,aptoComentario:''});
@@ -1077,6 +1079,40 @@ const CHK_ROE=[['pr','Lámina adhesiva en mal estado','Lámina adhesiva'],['po',
 const CHK_INS=[['sc','Sin corriente / no funciona','Funciona'],['pr','Lámina adhesiva dañada o por sustituir','Lámina adhesiva'],['zl','Equipo sucio o dañado','Limpieza']];
 const INSECT=[["I1","PLANTA GENERAL"],["I2","PLANTA GENERAL"],["I3","PLANTA GENERAL"],["I4","PLANTA GENERAL"],["I5","PLANTA GENERAL"],["I6","PLANTA GENERAL"],["I7","PLANTA GENERAL"],["I8","PLANTA GENERAL"],["I9","PLANTA GENERAL"],["I10","PLANTA GENERAL"],["I11","PLANTA GENERAL"],["I12","PLANTA GENERAL"],["I13","PLANTA GENERAL"],["I14","PLANTA GENERAL"],["I15","PLANTA GENERAL"],["I16","PLANTA GENERAL"],["I17","PLANTA GENERAL"],["I18","PLANTA GENERAL"],["I19","PLANTA GENERAL"],["I20 · ZAR 1","PLANTA GENERAL"],["I21","PLANTA GENERAL"],["I22","PLANTA GENERAL"],["I23","PLANTA GENERAL"],["I24","PLANTA GENERAL"],["I25","PLANTA GENERAL"],["I26","PLANTA GENERAL"],["I27","PLANTA GENERAL"],["I28","PLANTA GENERAL"],["I29","PLANTA GENERAL"],["I30","PLANTA GENERAL"],["I31","PLANTA GENERAL"],["I32","PLANTA GENERAL"],["I33","CARPA 1"],["I34","CARPA 1"],["I35","CARPA 2"],["I36","CARPA 2"],["I37","PLANTA GENERAL"],["I38","CARPA 3"],["I39","CARPA 3"]];
 const trampas=(l,p)=>l.map((r,i)=>({id:p+pad(i+1),zona:r[1],peligro:'',txt:r[0]}));
+
+/* ---- Carretillas: flota editable (guardada en la tabla inspecciones, fila 'flota_carretillas') ---- */
+const CHK_CAR=[['vi','Vidrio / cristal roto o dañado','Vidrios'],['ot','Otro defecto (explícalo en observaciones)','Otro defecto']];
+const FLOTA_BASE=(()=>{const L=[],a=(z,mod,int,ser,nota)=>L.push({id:'c'+pad(L.length+1),zona:z,modelo:mod||'',interno:int==null?'':String(int),serie:ser==null?'':String(ser),sc:!!nota});
+  const SU='Sin ubicación asignada';
+  a(SU,'E25L',8415,'H2X387D00362');a(SU,'',923);a(SU,'RX2020P',1151,'516216000000');a(SU,'E20PL','011973','H2X386X04294');
+  a('Alquiler Linde','',13028);a('Alquiler Linde','',12858);
+  [['E20PL',15415],['E20PL',15428],['E20PL',15427],['E20PL',15421],['E30',15403],['E30',15390]].forEach(r=>a('Almacén',r[0],r[1]));
+  [['E16C',15402],['E16C',1547]].forEach(r=>a('Jarabes',r[0],r[1]));
+  [['E16C',15416],['E16C',15414],['E20PL',15422],['E20PL',15419],['E30',15433],['E30',15420],['E30',15434],['E30',15391],['E30',15746],['',15292],['E25L',14995]].forEach(r=>a('Producción',r[0],r[1]));
+  [7197041,7197042,7197043].forEach(n=>a('Traspaletas uña larga','TOYOTA','',n,1));
+  [[7197030],[7197031],[7197032],[7197033],[7196397],[7196398],[7202445,1],[7202446,1]].forEach(r=>a('Traspaletas uña corta','TOYOTA','',r[0],r[1]));
+  return L})();
+const flotaRec=()=>S.insp.find(x=>x.id==='flota_carretillas')||null;
+const flotaList=()=>{const r=flotaRec();return r&&r.items&&Array.isArray(r.items.list)?r.items.list:FLOTA_BASE};
+const flotaLab=e=>[e.modelo,e.interno?'Nº '+e.interno:'',e.serie?'serie '+e.serie:'',e.sc?'(sin cristal)':''].filter(Boolean).join(' · ')||'Carretilla';
+function flotaItems(){const act=flotaList().filter(e=>!e.baja),zs=[];act.forEach(e=>{if(!zs.includes(e.zona))zs.push(e.zona)});
+  return zs.reduce((o,z)=>o.concat(act.filter(e=>e.zona===z)),[]).map(e=>({id:e.id,zona:e.zona||'Sin ubicación asignada',peligro:'',txt:flotaLab(e)}))}
+async function flotaSave(list){const r=flotaRec();
+  if(r)await S.db.doc('insp/flota_carretillas').update({items:{list:list}});
+  else await S.db.doc('insp/flota_carretillas').set({tipo:'flota',periodo:'9999',estado:'Flota',por:actorName(),porId:mailOf(me()),items:{list:list},noOk:0})}
+function openFlota(){
+  const L=flotaList().filter(e=>!e.baja),zs=[];L.forEach(e=>{if(!zs.includes(e.zona))zs.push(e.zona)});
+  openSheet('Carretillas ('+L.length+')','<p class="muted small">Lista de carretillas que se revisan cada mes. Añade las que vayan llegando y da de baja las que se retiren.</p><p><button class="b pri" data-act="inspFlotaEd" data-id="">➕ Añadir carretilla</button></p>'+zs.map(z=>'<h4 style="margin:12px 0 4px">'+esc(z)+'</h4>'+L.filter(e=>e.zona===z).map(e=>'<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #e3e6ee;padding:4px 0"><span>'+esc(flotaLab(e))+'</span><span style="white-space:nowrap"><button class="b sm" data-act="inspFlotaEd" data-id="'+esc(e.id)+'">✎</button> <button class="b sm" data-act="inspFlotaBaja" data-id="'+esc(e.id)+'">Baja</button></span></div>').join('')).join(''),{noSave:true})
+}
+function openFlotaForm(id){
+  const list=flotaList(),e=list.find(x=>x.id===id)||{zona:'',modelo:'',interno:'',serie:'',sc:false},zs=Array.from(new Set(list.map(x=>x.zona)));
+  openSheet(id?'Editar carretilla':'Añadir carretilla','<label>Ubicación / tipo *</label><input id="fl_z" list="fl_zl" value="'+esc(e.zona)+'" placeholder="Ej.: Almacén, Jarabes, Producción…"><datalist id="fl_zl">'+zs.map(z=>'<option value="'+esc(z)+'">').join('')+'</datalist><label>Modelo</label><input id="fl_m" value="'+esc(e.modelo)+'" placeholder="Ej.: E30"><label>Nº interno</label><input id="fl_i" value="'+esc(e.interno)+'"><label>Nº de serie</label><input id="fl_s" value="'+esc(e.serie)+'"><label style="font-weight:400"><input type="checkbox" id="fl_c" '+(e.sc?'checked':'')+'> No tiene cristales (se marcará N/A en vidrios)</label><p class="muted small">Pon al menos el nº interno o el de serie.</p>',{label:'Guardar',onSave:async()=>{
+    const z=val('fl_z').trim(),m=val('fl_m').trim(),i=val('fl_i').trim(),sr=val('fl_s').trim();
+    if(!z||(!i&&!sr)){toast('Indica la ubicación y el nº interno o de serie');return false}
+    const n={id:id||('c'+Date.now().toString(36)),zona:z,modelo:m,interno:i,serie:sr,sc:document.getElementById('fl_c').checked};
+    const nl=id?list.map(x=>x.id===id?n:x):list.concat([n]);
+    await flotaSave(nl);return{after:()=>{toast(id?'Carretilla actualizada':'Carretilla añadida: ya aparece en la inspección de este mes');openFlota()}}}})
+}
 const INSPS={
  fooddef:{nombre:'Check list Food Defense',icon:'🛡️',per:'Mensual',desc:'Accesos, agua, azúcar, isoglucosas y APQ. Si algo está No OK se avisa a las responsables de Calidad.',
   items:[
@@ -1096,9 +1132,10 @@ const INSPS={
   ].map((r,i)=>({id:'fd'+pad(i+1),zona:r[0],peligro:r[1],txt:r[2]}))},
  plagasmar:{nombre:'Revisión roedores Marcilla',icon:'🐀',per:'Semanal',grupo:'Control de plagas · Marcilla',planos:true,plaga:true,cap:true,chk:CHK_ROE,ayuda:'Pulsa <b>Correcto</b> si la lámina adhesiva está bien, el porta cebo limpio y sin roturas, no hay capturas y la zona está limpia. Si no, pulsa <b>Incidencia</b>.',desc:'Puntos de control de roedores de la planta de Marcilla (RI1–RI85): lámina adhesiva, porta cebo, capturas y limpieza de la zona.',items:trampas(TRAMP_MAR,'pm')},
  plagasrib:{nombre:'Revisión roedores Riberagua',icon:'🐀',per:'Semanal',grupo:'Control de plagas · Riberagua',plaga:true,cap:true,chk:CHK_ROE,ayuda:'Pulsa <b>Correcto</b> si la lámina adhesiva está bien, el porta cebo limpio y sin roturas, no hay capturas y la zona está limpia. Si no, pulsa <b>Incidencia</b>.',desc:'Puntos de control de roedores de Riberagua (RI1–RI19): lámina adhesiva, porta cebo, capturas y limpieza de la zona.',items:trampas(TRAMP_RIB,'pr')},
+ carretillas:{nombre:'Revisión de carretillas',icon:'🚜',per:'Mensual',plaga:true,flota:true,lblPunto:'Carretilla',cap:false,chk:CHK_CAR,ayuda:'Pulsa <b>Correcto</b> si la carretilla está bien (vidrios sin roturas ni daños). Si no, pulsa <b>Incidencia</b>. Si no tiene cristales, pulsa <b>N/A</b>.',desc:'Revisión mensual del estado de las carretillas (vidrios). Puedes añadir o dar de baja carretillas.',get items(){return flotaItems()}},
  insectocaptores:{nombre:'Revisión insectocaptores Marcilla',icon:'🪰',per:'Mensual',grupo:'Control de plagas · Marcilla',planos:true,plaga:true,cap:false,chk:CHK_INS,ayuda:'Pulsa <b>Correcto</b> si el insectocaptor tiene corriente, la lámina adhesiva está bien y el equipo está limpio. Si no, pulsa <b>Incidencia</b>.',desc:'Estado de los insectocaptores de la planta (I1–I39): corriente, lámina adhesiva y limpieza del equipo.',items:INSECT.map((r,i)=>({id:'in'+pad(i+1),zona:r[1],peligro:'',txt:r[0]}))}
 };
-const INSP_ORD=['fooddef','plagasmar','insectocaptores','plagasrib'];
+const INSP_ORD=['fooddef','plagasmar','insectocaptores','plagasrib','carretillas'];
 const PLANOS=[['general','Planta general','planos/planta_general.jpg'],['carpa1','Carpa 1','planos/carpa1.jpg'],['carpa2','Carpa 2','planos/carpa2.jpg'],['carpa3','Carpa 3','planos/carpa3.jpg']];
 const planoKey=z=>{const m=/CARPA\s*(\d)/i.exec(z||'');return m?'carpa'+m[1]:'general'};
 function openPlano(key){
@@ -1148,7 +1185,7 @@ function vInsp(){
     return h
   }
   const def=INSPS[t],m=S.inspMes,s=inspStat(t,m),it=inspItems(s.r),ed=canAudit()&&!s.firmada,pl=!!def.plaga,sinAv=def.items.filter(i=>it[i.id]&&it[i.id].r==='NO OK'&&!it[i.id].av).length;
-  h+='<p><button class="lnk" data-act="inspBack">‹ Todas las inspecciones</button></p><h3>'+def.icon+' '+esc(def.nombre)+(def.planos?' <button class="b sm" data-act="inspPlano">🗺️ Ver planos</button>':'')+'</h3>';
+  h+='<p><button class="lnk" data-act="inspBack">‹ Todas las inspecciones</button></p><h3>'+def.icon+' '+esc(def.nombre)+(def.planos?' <button class="b sm" data-act="inspPlano">🗺️ Ver planos</button>':'')+(def.flota?' <button class="b sm" data-act="inspFlota">🚜 Gestionar carretillas</button>':'')+'</h3>';
   h+='<label>'+(inspSem(t)?'Semana':'Mes')+' de la inspección</label><select data-set="inspMes">'+inspPeriodos(t).map(x=>{const st=inspStat(t,x);return '<option value="'+x+'" '+(x===m?'selected':'')+'>'+esc(inspPerTxt(t,x))+' · '+(st.firmada?'✔ firmada'+(st.no?' ('+st.no+' incid.)':''):st.done?'en curso '+st.done+'/'+st.n:'pendiente')+'</option>'}).join('')+'</select>';
   h+='<div class="muted small" style="margin:8px 0">'+s.done+' de '+s.n+' puntos revisados'+(s.no?' · <b style="color:#c0392b">'+s.no+(pl?' con incidencia':' No OK')+'</b>':'')+'</div>';
   if(pl&&ed)h+='<div class="muted small" style="margin-bottom:6px">'+(def.ayuda||'')+' Con «Todo correcto» de cada zona marcas de una vez los puntos que no tengan nada.</div>';
@@ -1232,7 +1269,7 @@ function mailInspItem(t,m,i){
   const fotos=String(x.f||'').split(',').filter(Boolean);
   const det=[inspDet(x,t)?'Encontrado: '+inspDet(x,t):'',x.z?'Ubicación: '+x.z:'',x.o?'Observación: '+x.o:'',fotos.length?'Fotos: '+fotos.length+' (puedes verlas en la app)':''].filter(Boolean).join('\n');
   return{to:to,cc:cc,fotos:fotos,subject:'['+def.nombre+'] Incidencia · '+i.zona+' — '+(pl?i.txt:i.txt.slice(0,60)),
-   body:'Hola,\n\nEn la inspección "'+def.nombre+'" de '+(inspSem(t)?'la ':'')+inspPerTxt(t,m)+' se ha encontrado una incidencia:\n\nZona: '+i.zona+(i.peligro?'\nPeligro: '+i.peligro:'')+'\n'+(pl?'Punto de control: ':'Comprobación: ')+i.txt+(det?'\n'+det:'')+'\n\nDetectado por '+(x.p||actorName())+' el '+fmtD(x.t||todayISO())+'.\n\nPulsa aquí para abrir la app: '+appLinkInsp(t,m)+'\n\nGracias,\n'+miNombre(),
+   body:'Hola,\n\nEn la inspección "'+def.nombre+'" de '+(inspSem(t)?'la ':'')+inspPerTxt(t,m)+' se ha encontrado una incidencia:\n\nZona: '+i.zona+(i.peligro?'\nPeligro: '+i.peligro:'')+'\n'+(def.lblPunto?def.lblPunto+': ':pl?'Punto de control: ':'Comprobación: ')+i.txt+(det?'\n'+det:'')+'\n\nDetectado por '+(x.p||actorName())+' el '+fmtD(x.t||todayISO())+'.\n\nPulsa aquí para abrir la app: '+appLinkInsp(t,m)+'\n\nGracias,\n'+miNombre(),
    onSent:()=>{const cur=inspItems(inspRec(t,m))[i.id];if(cur)inspSetItem(t,m,i.id,Object.assign({},cur,{av:true})).catch(()=>{})}}
 }
 function inspPrint(t,m){
@@ -1258,6 +1295,9 @@ document.addEventListener('click',async e=>{
     if(a==='inspOpen'){S.inspTipo=d.tipo;S.inspMes=inspCur(d.tipo);render();window.scrollTo(0,0);return}
     if(a==='inspBack'){S.inspTipo=null;clearHash();render();return}
     if(a==='inspPlano'){openPlano(d.z?planoKey(d.z):'general');return}
+    if(a==='inspFlota'){openFlota();return}
+    if(a==='inspFlotaEd'){openFlotaForm(d.id);return}
+    if(a==='inspFlotaBaja'){const e=flotaList().find(x=>x.id===d.id);if(!e||!confirm('Dar de baja '+flotaLab(e)+'? Dejará de salir en las inspecciones.'))return;try{await flotaSave(flotaList().map(x=>x.id===d.id?Object.assign({},x,{baja:true}):x));toast('Carretilla dada de baja');openFlota()}catch(x){toast(errMsg(x))}return}
     if(!def)return;
     if(a==='inspOK'&&it){t.disabled=true;try{await inspSetItem(tp,mm,it.id,inspMark('OK'))}catch(x){toast(errMsg(x));t.disabled=false}return}
     if(a==='inspNO'&&it){openInspNo(tp,mm,it,false);return}
